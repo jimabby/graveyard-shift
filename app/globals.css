@@ -1,0 +1,94 @@
+@import url('https://fonts.googleapis.com/css2?family=IM+Fell+English+SC&family=IM+Fell+English:ital@0;1&family=Courier+Prime:ital,wght@0,400;0,700;1,400&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg: #0a0a0f;
+  --fg: #c8c8d8;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html, body {
+  background-color: var(--bg);
+  color: var(--fg);
+  margin: 0;
+  padding: 0;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* Scrollbar styling */
+::-webkit-scrollbar {
+  width: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #0a0a1f;
+}
+::-webkit-scrollbar-thumb {
+  background: #3a3a5e;
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #5a5a8e;
+}
+
+/* Focus ring for keyboard navigation */
+:focus-visible {
+  outline: 2px solid #9b6dff;
+  outline-offset: 2px;
+}
+
+/* Coroner document paper texture */
+.coroner-paper {
+  background-color: #f5f0e0;
+  background-image:
+    repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 27px,
+      rgba(0,0,0,0.05) 27px,
+      rgba(0,0,0,0.05) 28px
+    );
+  color: #1a1008;
+}
+
+/* Tombstone shapes */
+.tombstone-simple::before {
+  content: '';
+  display: block;
+  width: 100%;
+  height: 24px;
+  background: inherit;
+  border-radius: 50% 50% 0 0;
+  margin-bottom: -4px;
+}
+
+.tombstone-cross {
+  clip-path: polygon(
+    35% 0%, 65% 0%, 65% 30%, 100% 30%, 100% 55%,
+    65% 55%, 65% 100%, 35% 100%, 35% 55%, 0% 55%, 0% 30%, 35% 30%
+  );
+}
+
+@layer utilities {
+  .text-shadow-glow {
+    text-shadow: 0 0 10px currentColor;
+  }
+  .text-shadow-moon {
+    text-shadow: 0 0 20px #f0e8c088;
+  }
+}
+
+/* Reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
