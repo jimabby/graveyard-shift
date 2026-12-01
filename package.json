@@ -11,7 +11,7 @@
     "test:watch": "vitest"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^0.37.0",
+    "@anthropic-ai/sdk": "^1.15.0",
     "dexie": "^4.0.10",
     "dexie-react-hooks": "^1.1.7",
     "next": "^16.4.6",

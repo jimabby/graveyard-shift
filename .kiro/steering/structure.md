@@ -13,8 +13,7 @@ graveyard-shift/
 ├── components/
 │   ├── graveyard/
 │   │   ├── GraveyardScene.tsx  # Main canvas: moon, fog, tombstones, ghosts
-│   │   ├── Tombstone.tsx       # Individual tombstone rendered per Application
-│   │   └── Ghost.tsx           # Floating ghost for stale Active applications
+│   │   └── Tombstone.tsx       # Individual tombstone + GhostFigure for stale applications
 │   ├── dashboard/
 │   │   └── Dashboard.tsx       # Stats view (grave counts, by-stage breakdown)
 │   ├── forms/
@@ -25,11 +24,15 @@ graveyard-shift/
 │   │   ├── GhostModal.tsx      # Ghost actions (follow-up, mark alive, bury)
 │   │   └── ResurrectionModal.tsx # Confirm resurrection + checklist
 │   └── ui/
-│       └── Toolbar.tsx         # Top bar: settings, add button, dashboard toggle
+│       ├── Toolbar.tsx         # Top bar: settings, add button, dashboard toggle
+│       └── DeleteButton.tsx    # Reusable delete confirmation button
 │
 ├── lib/
 │   ├── types.ts                # All domain types, constants, and pure helpers
-│   └── db.ts                   # Dexie DB definition and settings helpers
+│   ├── db.ts                   # Dexie DB definition and settings helpers
+│   ├── autopsy.ts              # Claude autopsy prompt builder and response parser
+│   ├── sampleData.ts           # Seed data for first-run / demo mode
+│   └── apiHelpers.ts           # capText, missingKeyResponse, coronerErrorResponse
 │
 ├── __tests__/
 │   └── properties.test.ts      # Property-based tests (fast-check) for lib/types

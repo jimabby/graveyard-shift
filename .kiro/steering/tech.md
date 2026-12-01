@@ -31,7 +31,7 @@ Custom animations: `fog-drift`, `fog-drift-2`, `ghost-float`, `grave-glow`, `moo
 npm run dev        # start Next.js dev server
 npm run build      # production build
 npm run start      # serve production build
-npm run lint       # ESLint via next lint
+npm run lint       # ESLint via eslint .
 npm run test       # run Vitest once
 npm run test:watch # Vitest in watch mode
 ```
@@ -39,3 +39,7 @@ npm run test:watch # Vitest in watch mode
 ## Path alias
 
 `@` resolves to the workspace root (configured in both `tsconfig.json` and `vitest.config.ts`).
+
+## Runtime requirement
+
+Node.js 20.9 or later.

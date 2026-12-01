@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Run tests on lib//__tests__ save",
+      "trigger": "PostFileSave",
+      "description": "Runs npm run test when a file in lib/ or __tests__/ is saved. If tests fail, surfaces the failing property and fast-check counterexample and suggests a fix without editing files.",
+      "matcher": "(lib/|__tests__/)",
+      "action": {
+        "type": "command",
+        "command": "cd \"c:\\Users\\wksun\\Documents\\programming\\graveyard-shift\" && npm run test 2>&1",
+        "timeout": 60
+      }
+    }
+  ]
+}

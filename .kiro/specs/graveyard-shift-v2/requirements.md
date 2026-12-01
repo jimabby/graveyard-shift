@@ -138,7 +138,7 @@ Graveyard Shift v2 is a set of targeted improvements to the existing local-first
 
 #### Acceptance Criteria
 
-1. THE `package.json` SHALL list `@anthropic-ai/sdk` at the latest available version.
+1. THE `package.json` SHALL list `@anthropic-ai/sdk` at `^1.15.0` (the latest available version as of the last upgrade; update when a newer version is verified compatible).
 2. THE `/api/autopsy` route SHALL call Claude with `model: "claude-opus-4-5"` and `max_tokens: 16000`.
 3. THE `/api/follow-up` route SHALL call Claude with `model: "claude-opus-4-5"` and `max_tokens: 16000`.
 4. THE `/api/autopsy` route SHALL NOT include `temperature`, `top_p`, `budget_tokens`, or an assistant-prefill in its API call.
