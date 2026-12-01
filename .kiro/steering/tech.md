@@ -18,6 +18,12 @@
 - `POST /api/parse-rejection` — extracts company, role, stage and date from a pasted rejection email
 - Server key (see `.env.local.example`): `ANTHROPIC_API_KEY`, or an OpenAI-compatible service set by `AI_BASE_URL`, `AI_MODEL` and `AI_API_KEY` (used when all three are set). A key the user saves under ⚙ Settings takes precedence over both.
 
+## Gmail
+
+- "📬 Check Gmail" uses Google Identity Services in the browser with the read-only `gmail.readonly` scope; Gmail is called straight from the browser and the access token is never sent to the server or saved.
+- `NEXT_PUBLIC_GOOGLE_CLIENT_ID` (a public Web client ID) turns the button on; without it the button is hidden.
+- The Google project stays in Testing mode (test users only). `gmail.readonly` is a restricted scope: public launch needs Google's verification.
+
 ## Tailwind theme
 
 Custom colors live under the `grave` namespace: `grave-bg`, `grave-dark`, `grave-mid`, `grave-stone`, `grave-fog`, `grave-moon`, `grave-accent`, `grave-ghost`, `grave-blood`, `grave-moss`, `grave-gold`, `grave-glow`, plus the text tokens `grave-muted`, `grave-dim`, `grave-subtle`, `grave-label`, `grave-lift`, `grave-rise`, `grave-reject`, `grave-alive`, `grave-green` (see `spooky-ui.md`).

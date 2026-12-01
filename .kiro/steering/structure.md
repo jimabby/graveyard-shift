@@ -25,6 +25,7 @@ graveyard-shift/
 │   │   ├── AutopsyModal.tsx         # Autopsy report, Mark as Rejected, delete
 │   │   ├── GhostModal.tsx           # Ghost actions (follow-up, mark alive, bury)
 │   │   ├── RejectionIntakeModal.tsx # Paste a rejection email → match or prefilled form
+│   │   ├── GmailModal.tsx           # Check Gmail: Google sign-in, list rejection emails, hand one to intake
 │   │   └── ResurrectionModal.tsx    # Confirm resurrection + checklist
 │   └── ui/
 │       ├── Toolbar.tsx         # Top bar: actions, sound toggle, ghost threshold, ⚙ AI settings panel
@@ -38,6 +39,7 @@ graveyard-shift/
 │   ├── aiProvider.ts           # callAi: the only code that talks to Anthropic / OpenAI / Gemini / DeepSeek
 │   ├── apiHelpers.ts           # missingKeyResponse, coronerErrorResponse, userKeyFrom, providerFrom
 │   ├── sound.ts                # Synthesised music and event sounds (Web Audio, off by default)
+│   ├── gmail.ts                # Gmail search and reading (browser only; token never leaves it)
 │   └── sampleData.ts           # Demo data (fictional companies only)
 │
 ├── __tests__/

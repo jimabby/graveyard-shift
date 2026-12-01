@@ -35,6 +35,7 @@ import {
   ConfidenceNote,
   RejectionIntakeModal,
 } from "@/components/modals/RejectionIntakeModal";
+import { GmailModal, type GmailSession } from "@/components/modals/GmailModal";
 import { Dashboard } from "@/components/dashboard/Dashboard";
 
 type ModalState =
@@ -44,12 +45,16 @@ type ModalState =
       initialValues?: Partial<NewApplicationFields>;
       confidence?: ParsedRejection["confidence"];
     }
-  | { type: "intake" }
+  | { type: "intake"; initialEmail?: string }
+  | { type: "gmail" }
   | { type: "edit"; app: Application }
   | { type: "autopsy"; app: Application; error?: string }
   | { type: "ghost"; app: Application }
   | { type: "resurrect"; grave: Application }
   | { type: "dashboard" };
+
+/** Google sign-in client for "Check Gmail"; the button is hidden when it isn't set */
+const GOOGLE_CLIENT_ID = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID ?? "";
 
 export default function Home() {
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
@@ -57,6 +62,9 @@ export default function Home() {
   const [dashboardOpen, setDashboardOpen] = useState(false);
   // The element that opened the current dialog, to return focus to (costume-polish Requirement 6.3)
   const lastFocusRef = useRef<HTMLElement | null>(null);
+  // Gmail for this visit only: the token and results are never saved
+  const [gmailSession, setGmailSession] = useState<GmailSession | null>(null);
+  const [examinedMail, setExaminedMail] = useState<string[]>([]);
 
   const applications = useLiveQuery(() => db.applications.toArray(), []);
 
@@ -316,6 +324,7 @@ export default function Home() {
         onUpdateSettings={handleUpdateSettings}
         onAddNew={() => openModal({ type: "new" })}
         onPasteEmail={() => openModal({ type: "intake" })}
+        onCheckGmail={GOOGLE_CLIENT_ID ? () => openModal({ type: "gmail" }) : undefined}
         onToggleDashboard={() => setDashboardOpen((v) => !v)}
         dashboardOpen={dashboardOpen}
       />
@@ -368,6 +377,22 @@ export default function Home() {
             // The email is already in initialValues.rejectionEmail
             setModal({ type: "new", initialValues, confidence })
           }
+          initialEmail={modal.initialEmail}
+        />
+      )}
+
+      {modal.type === "gmail" && GOOGLE_CLIENT_ID && (
+        <GmailModal
+          clientId={GOOGLE_CLIENT_ID}
+          session={gmailSession}
+          onSession={setGmailSession}
+          handled={examinedMail}
+          onExamine={(email) => {
+            setExaminedMail((ids) => (ids.includes(email.id) ? ids : [...ids, email.id]));
+            // Same flow as a pasted email; focus later returns to the Gmail button
+            setModal({ type: "intake", initialEmail: email.text });
+          }}
+          onClose={closeModal}
         />
       )}
 

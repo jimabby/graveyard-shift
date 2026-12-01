@@ -1369,3 +1369,77 @@ describe("sound", () => {
     }).not.toThrow();
   });
 });
+
+// â”€â”€â”€ Gmail: reading rejection emails â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+
+import {
+  buildGmailQuery,
+  decodeBase64Url,
+  extractText,
+  headerValue,
+  htmlToText,
+  toFoundEmail,
+} from "@/lib/gmail";
+
+const toBase64Url = (text: string) =>
+  Buffer.from(text, "utf-8").toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+
+describe("Gmail helpers", () => {
+  it("decodes any UTF-8 text from Gmail's base64url", () => {
+    fc.assert(
+      fc.property(fc.fullUnicodeString(), (text) => {
+        expect(decodeBase64Url(toBase64Url(text))).toBe(text);
+      })
+    );
+  });
+
+  it("turns HTML email into readable text", () => {
+    expect(
+      htmlToText("<style>p { color: red }</style><p>Hi&nbsp;Jim,</p><p>We regret &amp; apologise.</p>")
+    ).toBe("Hi Jim,\nWe regret & apologise.");
+    expect(htmlToText("Line one<br>Line two<br/>Line three")).toBe("Line one\nLine two\nLine three");
+    expect(htmlToText("&lt;not a tag&gt;")).toBe("<not a tag>");
+  });
+
+  it("prefers the plain-text part, skips attachments, and falls back to HTML", () => {
+    const plain = { mimeType: "text/plain", body: { data: toBase64Url("Plain body\r\nline 2") } };
+    const html = { mimeType: "text/html", body: { data: toBase64Url("<p>HTML body</p>") } };
+    const attachment = { mimeType: "text/plain", filename: "cv.txt", body: { data: toBase64Url("attached") } };
+
+    expect(extractText({ mimeType: "multipart/alternative", parts: [html, plain] })).toBe("Plain body\nline 2");
+    expect(
+      extractText({ mimeType: "multipart/mixed", parts: [attachment, { mimeType: "multipart/alternative", parts: [html] }] })
+    ).toBe("HTML body");
+    expect(extractText(undefined)).toBe("");
+  });
+
+  it("builds a message the coroner can read, with From, Date and Subject first", () => {
+    const email = toFoundEmail({
+      id: "m1",
+      snippet: "Thank you for interviewing &amp; your time",
+      payload: {
+        mimeType: "text/plain",
+        headers: [
+          { name: "from", value: "Talent <careers@phantom.example>" },
+          { name: "Date", value: "Tue, 3 Nov 2026 09:14:00 +1100" },
+          { name: "Subject", value: "Your application" },
+        ],
+        body: { data: toBase64Url("We decided not to proceed.") },
+      },
+    });
+    expect(email.text).toBe(
+      "From: Talent <careers@phantom.example>\nDate: Tue, 3 Nov 2026 09:14:00 +1100\nSubject: Your application\n\nWe decided not to proceed."
+    );
+    expect(email.snippet).toBe("Thank you for interviewing & your time");
+    expect(headerValue({ headers: [] }, "Subject")).toBe("");
+    expect(toFoundEmail({ id: "m2", payload: {} }).subject).toBe("(no subject)");
+  });
+
+  it("searches only recent, received mail for rejection phrases", () => {
+    const q = buildGmailQuery(90);
+    expect(q.startsWith("newer_than:90d -in:chats -in:sent (")).toBe(true);
+    expect(q).toContain('"unfortunately" OR ');
+    expect(q).toContain('"regret to inform"');
+    expect(q.endsWith(")")).toBe(true);
+  });
+});

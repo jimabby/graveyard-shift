@@ -12,6 +12,8 @@ interface ToolbarProps {
   onUpdateSettings: (patch: Partial<AppSettings>) => void;
   onAddNew: () => void;
   onPasteEmail: () => void;
+  /** Absent when no Google client ID is configured: the button is hidden */
+  onCheckGmail?: () => void;
   onToggleDashboard: () => void;
   dashboardOpen: boolean;
 }
@@ -32,6 +34,7 @@ export function Toolbar({
   onUpdateSettings,
   onAddNew,
   onPasteEmail,
+  onCheckGmail,
   onToggleDashboard,
   dashboardOpen,
 }: ToolbarProps) {
@@ -117,6 +120,7 @@ export function Toolbar({
         <div className="flex items-center gap-2 ml-auto flex-wrap">
           <ToolbarButton onClick={onAddNew} label="+ New Application" primary />
           <ToolbarButton onClick={onPasteEmail} label="✉ Paste Rejection Email" />
+          {onCheckGmail && <ToolbarButton onClick={onCheckGmail} label="📬 Check Gmail" />}
 
           <ToolbarButton
             onClick={onToggleDashboard}

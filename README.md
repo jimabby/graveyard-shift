@@ -17,6 +17,7 @@ A local-first job-hunt tracker that turns every rejection into a tombstone. Each
 - **A graveyard of rejections.** Every rejected or ghosted application becomes a tombstone. Its shape shows how far you got: a simple stone for Applied, a cross for the recruiter screen, an obelisk for the technical interview, an ornate monument for the final round.
 - **Autopsy reports.** Dr. Grimsby, a kind but darkly funny coroner, writes the cause of death, the fatal wound, and exactly three concrete steps to avoid the same fate. He only uses the facts you give him.
 - **Paste a rejection email.** Paste the email and the coroner reads the company, role, stage and date into the form for you to check. If you already have that application open, it offers to mark it as rejected instead of making a duplicate.
+- **Check Gmail.** Sign in with Google (read-only) and the coroner lists rejection emails from your last 90 days; examine one and it goes through the same flow as a pasted email. The Google access stays in your browser and nothing is saved. While the Google project is in testing mode, only accounts added as test users can connect (see below).
 - **Ghosts.** Applications with no news for 30 days (you choose) become ghosts. One click drafts a polite, plain follow-up email for the recruiter.
 - **Resurrection.** When the cooldown ends, the grave glows. Resurrecting it starts a new application with the coroner's prevention plan as a checklist.
 - **Coroner's dashboard.** Where your applications die most, the most common fatal wounds, and upcoming resurrections.
@@ -55,6 +56,19 @@ npm run dev
 ```
 
 Then open [http://localhost:3000](http://localhost:3000) and click **🌱 Load Demo** to see a populated graveyard.
+
+---
+
+### Check Gmail (optional)
+
+The "📬 Check Gmail" button appears only when `NEXT_PUBLIC_GOOGLE_CLIENT_ID` is set. To set it up:
+
+1. In the [Google Cloud Console](https://console.cloud.google.com), create a project and enable the **Gmail API**.
+2. Under **Google Auth Platform** (the OAuth consent screen), set the audience to **External** and leave it in **Testing**. Add your own Google account under **Test users**, and add the scope `https://www.googleapis.com/auth/gmail.readonly`.
+3. Create an OAuth client of type **Web application**. Under **Authorized JavaScript origins**, add your site (for example `https://graveyard-shift-psi.vercel.app`) and `http://localhost:3000`. No redirect URI or client secret is needed.
+4. Put the client ID in `.env.local` (and in Vercel's environment variables) as `NEXT_PUBLIC_GOOGLE_CLIENT_ID`, then restart or redeploy.
+
+In Testing mode, only the test users you list can sign in, Google shows them a testing notice, and the sign-in lasts an hour. Opening it to everyone requires Google's verification, because reading Gmail is a restricted scope.
 
 ---
 
@@ -219,7 +233,7 @@ Three specs were written in Kiro: `rejection-email-intake`, `bring-your-own-key`
 - **`bring-your-own-key`** — choose Anthropic, ChatGPT, Gemini or DeepSeek and store your own key in IndexedDB; one adapter, `callAi` in `lib/aiProvider.ts`, serves all three routes.
 - **`costume-polish`** — inline hex colours replaced with `grave-*` tokens (nine new text tokens with their contrast documented), tombstone text raised from 9–10px to 12px, screen-reader labels in the steering format, nested landmarks removed, and dialog focus fixed.
 
-Two additions outside the specs, also made with Claude Code. First, the atmosphere: the omens and sound described above, following the existing `spooky-ui.md` rule that every spooky element must tell the user something about their data. The rules behind the omens are pure functions in `lib/types.ts` with property-based tests, and `spooky-ui.md` now lists what each one means. Second, the server's shared key can be any OpenAI-compatible service instead of Anthropic (`AI_BASE_URL`, `AI_MODEL`, `AI_API_KEY`), so the demo can run on a DeepSeek model hosted by an inference cloud. If that host rejects tool calls, the app asks once more for plain JSON. It is noted at the end of the `bring-your-own-key` tasks.
+Three additions outside the specs, also made with Claude Code. "Check Gmail" (`lib/gmail.ts`, `components/modals/GmailModal.tsx`) builds on the rejection-email-intake flow: Google sign-in and Gmail calls happen in the browser, and only an email the user chooses reaches `/api/parse-rejection`. Next, the atmosphere: the omens and sound described above, following the existing `spooky-ui.md` rule that every spooky element must tell the user something about their data. The rules behind the omens are pure functions in `lib/types.ts` with property-based tests, and `spooky-ui.md` now lists what each one means. Last, the server's shared key can be any OpenAI-compatible service instead of Anthropic (`AI_BASE_URL`, `AI_MODEL`, `AI_API_KEY`), so the demo can run on a DeepSeek model hosted by an inference cloud. If that host rejects tool calls, the app asks once more for plain JSON. It is noted at the end of the `bring-your-own-key` tasks.
 
 ---
 

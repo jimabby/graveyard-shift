@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Modal } from "./Modal";
 import { Flatline } from "@/components/ui/Flatline";
 import type { Application, NewApplicationFields, ParsedRejection } from "@/lib/types";
@@ -21,6 +21,8 @@ interface RejectionIntakeModalProps {
     pastedEmail: string,
     confidence: ParsedRejection["confidence"]
   ) => void;
+  /** An email to start with, e.g. one chosen from Gmail; it is examined straight away */
+  initialEmail?: string;
 }
 
 /**
@@ -34,33 +36,29 @@ export function RejectionIntakeModal({
   onParse,
   onMarkRejected,
   onCreateNew,
+  initialEmail,
 }: RejectionIntakeModalProps) {
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(initialEmail ?? "");
   const [error, setError] = useState("");
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(Boolean(initialEmail));
   const [found, setFound] = useState<{
     parsed: ParsedRejection;
     match: Application;
     values: Partial<NewApplicationFields>;
   } | null>(null);
   const textareaId = useId();
+  const autoStarted = useRef(false);
 
-  async function examine(e: React.FormEvent) {
-    e.preventDefault();
-    if (!email.trim()) {
-      setError("The coroner requires a specimen. Paste the rejection email first.");
-      return;
-    }
-    setError("");
-    setLoading(true);
+  /** Reads the email, then shows the match or hands over a prefilled form */
+  async function readEmail(text: string) {
     try {
-      const parsed = await onParse(email);
-      const values = buildIntakeInitialValues(parsed, email, getLocalDateString());
+      const parsed = await onParse(text);
+      const values = buildIntakeInitialValues(parsed, text, getLocalDateString());
       const match = findMatchingActiveApplication(parsed.company, applications);
       if (match) {
         setFound({ parsed, match, values });
       } else {
-        onCreateNew(values, email, parsed.confidence);
+        onCreateNew(values, text, parsed.confidence);
       }
     } catch (err) {
       setError(
@@ -71,6 +69,27 @@ export function RejectionIntakeModal({
     } finally {
       setLoading(false);
     }
+  }
+
+  // An email chosen from Gmail is examined at once (once, even in Strict Mode)
+  useEffect(() => {
+    if (initialEmail && !autoStarted.current) {
+      autoStarted.current = true;
+      void readEmail(initialEmail);
+    }
+    // Runs once on open by design
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  function examine(e: React.FormEvent) {
+    e.preventDefault();
+    if (!email.trim()) {
+      setError("The coroner requires a specimen. Paste the rejection email first.");
+      return;
+    }
+    setError("");
+    setLoading(true);
+    void readEmail(email);
   }
 
   if (found) {
