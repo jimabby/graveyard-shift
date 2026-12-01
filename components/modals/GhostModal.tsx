@@ -22,8 +22,11 @@ export function GhostModal({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
-  const daysSilent = Math.floor(
-    (Date.now() - new Date(application.lastUpdated).getTime()) / 86400000
+  const [daysSilent] = useState(
+    () =>
+      Math.floor(
+        (Date.now() - new Date(application.lastUpdated).getTime()) / 86400000
+      )
   );
 
   async function handleDraft() {

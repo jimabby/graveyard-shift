@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import type {
   Application,
   ApplicationStage,
@@ -8,6 +8,8 @@ import type {
 } from "@/lib/types";
 import {
   isValidTransition,
+  getLocalDateString,
+  buildNewApplication,
   computeResurrectionDate,
 } from "@/lib/types";
 
@@ -51,13 +53,14 @@ export function ApplicationForm({
   const [cooldownMonths, setCooldownMonths] = useState(
     initial?.cooldownMonths ?? defaultCooldownMonths
   );
+  const [rejectionDate, setRejectionDate] = useState(getLocalDateString());
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   const allowedTransitions: ApplicationStatus[] = initial?.status
     ? (["Active", "Rejected", "Ghosted", "Offer"] as ApplicationStatus[]).filter(
         (s) => s === initial.status || isValidTransition(initial.status, s)
       )
-    : ["Active"];
+    : ["Active", "Rejected"];
 
   function validate() {
     const e: Record<string, string> = {};
@@ -66,6 +69,8 @@ export function ApplicationForm({
     if (!dateApplied) e.dateApplied = "Date applied is required.";
     if (cooldownMonths < 0 || cooldownMonths > 24)
       e.cooldownMonths = "Cooldown must be 0–24 months.";
+    if (!isEdit && status === "Rejected" && !rejectionDate)
+      e.rejectionDate = "Date rejected is required.";
     return e;
   }
 
@@ -77,6 +82,27 @@ export function ApplicationForm({
       return;
     }
 
+    if (!isEdit) {
+      // New application — use buildNewApplication for clean, type-safe construction
+      const result = buildNewApplication(
+        {
+          company: company.trim(),
+          role: role.trim(),
+          dateApplied,
+          stage,
+          status: status as "Active" | "Rejected",
+          notes: notes.trim(),
+          rejectionEmail: rejectionEmail.trim(),
+          cooldownMonths,
+          rejectionDate: status === "Rejected" ? rejectionDate : undefined,
+        },
+        { defaultCooldownMonths }
+      );
+      onSave(result);
+      return;
+    }
+
+    // Edit path — unchanged
     const now = new Date().toISOString();
     const patch: Partial<Application> = {
       company: company.trim(),
@@ -96,12 +122,10 @@ export function ApplicationForm({
       status === "Ghosted"
     ) {
       if (!initial?.dateOfDeath) {
-        patch.dateOfDeath = now.split("T")[0];
+        const dod = getLocalDateString();
+        patch.dateOfDeath = dod;
         patch.stageOfDeath = stage;
-        patch.resurrectionDate = computeResurrectionDate(
-          now.split("T")[0],
-          cooldownMonths
-        );
+        patch.resurrectionDate = computeResurrectionDate(dod, cooldownMonths);
       }
     }
 
@@ -169,27 +193,39 @@ export function ApplicationForm({
         </Field>
       </div>
 
-      {/* Status */}
-      {isEdit && (
-        <Field label="Status">
-          <div className="flex flex-wrap gap-2" role="group" aria-label="Application status">
-            {allowedTransitions.map((s) => (
-              <button
-                key={s}
-                type="button"
-                onClick={() => setStatus(s)}
-                className={`px-3 py-1.5 text-sm rounded-full transition-all duration-150 focus-visible:ring-2 focus-visible:ring-grave-glow ${
-                  status === s
-                    ? "ring-2 ring-offset-1"
-                    : "opacity-60 hover:opacity-100"
-                }`}
-                style={statusStyle(s, status === s)}
-                aria-pressed={status === s}
-              >
-                {statusIcon(s)} {s}
-              </button>
-            ))}
-          </div>
+      {/* Status — new: Active / Rejected; edit: all allowed transitions */}
+      <Field label="Status">
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Application status">
+          {allowedTransitions.map((s) => (
+            <button
+              key={s}
+              type="button"
+              onClick={() => setStatus(s)}
+              className={`px-3 py-1.5 text-sm rounded-full transition-all duration-150 focus-visible:ring-2 focus-visible:ring-grave-glow ${
+                status === s
+                  ? "ring-2 ring-offset-1"
+                  : "opacity-60 hover:opacity-100"
+              }`}
+              style={statusStyle(s, status === s)}
+              aria-pressed={status === s}
+            >
+              {statusIcon(s)} {s}
+            </button>
+          ))}
+        </div>
+      </Field>
+
+      {/* Date Rejected — only shown when creating a new Rejected application */}
+      {!isEdit && status === "Rejected" && (
+        <Field label="Date Rejected" error={errors.rejectionDate} required>
+          <input
+            type="date"
+            value={rejectionDate}
+            onChange={(e) => setRejectionDate(e.target.value)}
+            className={inputCls(errors.rejectionDate)}
+            required
+            aria-required="true"
+          />
         </Field>
       )}
 

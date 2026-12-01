@@ -84,6 +84,11 @@ export function isValidTransition(
   return allowed[from].includes(to);
 }
 
+/** Returns the user's local calendar date as a YYYY-MM-DD string */
+export function getLocalDateString(date?: Date): string {
+  return (date ?? new Date()).toLocaleDateString('en-CA');
+}
+
 /** Returns true if status requires a grave (tombstone) */
 export function isGrave(status: ApplicationStatus): boolean {
   return status === "Rejected" || status === "Ghosted";
@@ -103,22 +108,226 @@ export function computeResurrectionDate(
   dateOfDeath: string,
   cooldownMonths: number
 ): string {
-  const d = new Date(dateOfDeath);
-  d.setMonth(d.getMonth() + cooldownMonths);
-  return d.toISOString().split("T")[0];
+  const [y, m, d] = dateOfDeath.split('-').map(Number);
+  const date = new Date(y, m - 1, d); // local date, no UTC shift
+  date.setMonth(date.getMonth() + cooldownMonths);
+  return getLocalDateString(date);
 }
 
 /** Returns true if the grave is ready to resurrect */
 export function isReadyToResurrect(app: Application): boolean {
   if (!app.resurrectionDate) return false;
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const resurrection = new Date(app.resurrectionDate);
-  resurrection.setHours(0, 0, 0, 0);
-  return resurrection <= today;
+  return app.resurrectionDate <= getLocalDateString();
 }
 
 /** Clamp epitaph to 60 characters */
 export function clampEpitaph(epitaph: string): string {
   return epitaph.length > 60 ? epitaph.slice(0, 57) + "..." : epitaph;
+}
+
+// ─── Dashboard stats ──────────────────────────────────────────────────────────
+
+export interface DashboardStats {
+  totalGraves: number;
+  rejected: number;
+  ghosted: number;
+  readyToResurrect: number;
+  byStage: Record<string, number>;
+  topFatalWounds: Array<{ wound: string; count: number }>;
+  upcomingResurrections: Application[];
+}
+
+export function computeDashboardStats(applications: Application[]): DashboardStats {
+  const graves = applications.filter(
+    (a) => a.status === "Rejected" || a.status === "Ghosted"
+  );
+
+  const rejected = graves.filter((a) => a.status === "Rejected").length;
+  const ghosted = graves.filter((a) => a.status === "Ghosted").length;
+  const readyToResurrect = graves.filter(isReadyToResurrect).length;
+
+  // Deaths by stage
+  const byStage: Record<string, number> = {};
+  for (const a of graves) {
+    const s = a.stageOfDeath ?? "Unknown";
+    byStage[s] = (byStage[s] ?? 0) + 1;
+  }
+
+  // Top fatal wounds (top 3)
+  const woundCounts: Record<string, number> = {};
+  for (const a of graves) {
+    if (a.autopsy?.fatalWound) {
+      const wound = a.autopsy.fatalWound;
+      woundCounts[wound] = (woundCounts[wound] ?? 0) + 1;
+    }
+  }
+  const topFatalWounds = Object.entries(woundCounts)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 3)
+    .map(([wound, count]) => ({ wound, count }));
+
+  // Upcoming resurrections: graves with resurrectionDate in the next 7 days (not yet ready)
+  const today = getLocalDateString();
+  const sevenDaysFromNow = getLocalDateString(
+    new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
+  );
+  const upcomingResurrections = graves
+    .filter(
+      (a) =>
+        a.resurrectionDate != null &&
+        a.resurrectionDate > today &&
+        a.resurrectionDate <= sevenDaysFromNow
+    )
+    .sort((a, b) =>
+      (a.resurrectionDate ?? "").localeCompare(b.resurrectionDate ?? "")
+    );
+
+  return {
+    totalGraves: graves.length,
+    rejected,
+    ghosted,
+    readyToResurrect,
+    byStage,
+    topFatalWounds,
+    upcomingResurrections,
+  };
+}
+
+// ─── Export / import ──────────────────────────────────────────────────────────
+
+export interface ExportPayload {
+  applications: Application[];
+}
+
+export function exportData(applications: Application[]): ExportPayload {
+  return { applications };
+}
+
+export function importData(payload: ExportPayload): Application[] {
+  return payload.applications;
+}
+
+// ─── Status-Action pure functions ────────────────────────────────────────────
+
+/**
+ * Fields submitted by the new-application form.
+ * `rejectionDate` is required when `status === 'Rejected'`.
+ */
+export interface NewApplicationFields {
+  company: string;
+  role: string;
+  dateApplied: string;           // YYYY-MM-DD
+  stage: ApplicationStage;
+  status: "Active" | "Rejected"; // only these two are valid at creation
+  notes: string;
+  rejectionEmail: string;
+  cooldownMonths: number;
+  rejectionDate?: string;        // YYYY-MM-DD, required when status === 'Rejected'
+}
+
+/**
+ * Builds a complete new Application record ready for `db.applications.add`.
+ * Requirement 4.1
+ */
+export function buildNewApplication(
+  fields: NewApplicationFields,
+  settings: Pick<AppSettings, "defaultCooldownMonths">
+): Omit<Application, "id"> {
+  const cooldown = fields.cooldownMonths ?? settings.defaultCooldownMonths;
+  const base: Omit<Application, "id"> = {
+    company: fields.company,
+    role: fields.role,
+    dateApplied: fields.dateApplied,
+    stage: fields.stage,
+    status: fields.status,
+    notes: fields.notes,
+    rejectionEmail: fields.rejectionEmail,
+    cooldownMonths: cooldown,
+    lastUpdated: new Date().toISOString(),
+  };
+
+  if (fields.status === "Rejected" && fields.rejectionDate) {
+    return {
+      ...base,
+      dateOfDeath: fields.rejectionDate,
+      stageOfDeath: fields.stage,
+      resurrectionDate: computeResurrectionDate(fields.rejectionDate, cooldown),
+    };
+  }
+
+  // Active path — omit all death fields
+  return base;
+}
+
+/**
+ * Builds a patch to mark an Active application as Rejected.
+ * Only produces a patch when `isValidTransition(app.status, 'Rejected')` is true.
+ * Requirement 4.2
+ */
+export function buildMarkRejectedPatch(
+  app: Application,
+  rejectionDate: string
+): Partial<Application> {
+  if (!isValidTransition(app.status, "Rejected")) {
+    return {};
+  }
+  return {
+    status: "Rejected",
+    dateOfDeath: rejectionDate,
+    stageOfDeath: app.stage,
+    resurrectionDate: computeResurrectionDate(rejectionDate, app.cooldownMonths),
+  };
+}
+
+/**
+ * Builds a patch to bury a Ghost (or Active) application as Ghosted.
+ * Only produces a patch when `isValidTransition(app.status, 'Ghosted')` is true.
+ * Requirement 4.3
+ */
+export function buildBuryGhostPatch(app: Application): Partial<Application> {
+  if (!isValidTransition(app.status, "Ghosted")) {
+    return {};
+  }
+  const today = getLocalDateString();
+  return {
+    status: "Ghosted",
+    dateOfDeath: today,
+    stageOfDeath: app.stage,
+    resurrectionDate: computeResurrectionDate(today, app.cooldownMonths),
+    lastUpdated: new Date().toISOString(),
+  };
+}
+
+/**
+ * Builds a patch to mark an application back to Active (e.g. un-ghosting).
+ * Requirement 4.4
+ */
+export function buildMarkAlivePatch(_app: Application): Partial<Application> {
+  return {
+    status: "Active",
+    lastUpdated: new Date().toISOString(),
+  };
+}
+
+/**
+ * Builds a new Active application resurrected from a grave.
+ * Requirement 4.5
+ */
+export function buildResurrectedApplication(
+  grave: Application,
+  checklist: boolean[]
+): Omit<Application, "id"> {
+  return {
+    company: grave.company,
+    role: grave.role,
+    dateApplied: getLocalDateString(),
+    stage: grave.stage ?? "Applied",
+    status: "Active",
+    notes: "",
+    rejectionEmail: "",
+    cooldownMonths: grave.cooldownMonths,
+    lastUpdated: new Date().toISOString(),
+    parentGraveId: grave.id,
+    preventionPlanChecklist: checklist,
+  };
 }

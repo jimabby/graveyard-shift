@@ -19,7 +19,7 @@ export async function POST(request: NextRequest) {
 
     const response = await client.messages.create({
       model: "claude-opus-4-5",
-      max_tokens: 512,
+      max_tokens: 16000,
       system: `You are a professional career coach helping job seekers draft polite, brief follow-up emails after going silent in an interview process. Write emails that are warm, professional, and no longer than 100 words. Never be pushy or desperate. Use the candidate's voice (first person). Output only the email body — no subject line, no metadata, no commentary.`,
       messages: [
         {

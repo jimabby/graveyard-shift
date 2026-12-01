@@ -1,57 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import Anthropic from "@anthropic-ai/sdk";
+import { validateAutopsyReport, AUTOPSY_SCHEMA } from "@/lib/autopsy";
 
 const client = new Anthropic({
   apiKey: process.env.ANTHROPIC_API_KEY,
 });
-
-const AUTOPSY_SCHEMA = {
-  type: "object" as const,
-  properties: {
-    causeOfDeath: {
-      type: "string",
-      description: "One sentence summarising why this application failed.",
-    },
-    fatalWound: {
-      type: "string",
-      description: "The single most critical factor that ended this application.",
-    },
-    contributingFactors: {
-      type: "array",
-      items: { type: "string" },
-      minItems: 1,
-      maxItems: 3,
-      description: "1–3 secondary factors that contributed to the rejection.",
-    },
-    lessons: {
-      type: "array",
-      items: { type: "string" },
-      minItems: 1,
-      maxItems: 3,
-      description: "1–3 actionable lessons the candidate should take away.",
-    },
-    preventionPlan: {
-      type: "array",
-      items: { type: "string" },
-      minItems: 3,
-      maxItems: 3,
-      description: "Exactly 3 concrete, specific actions the candidate can take to avoid this fate next time.",
-    },
-    epitaph: {
-      type: "string",
-      maxLength: 60,
-      description: "A short, darkly poetic epitaph for the tombstone — maximum 60 characters.",
-    },
-  },
-  required: [
-    "causeOfDeath",
-    "fatalWound",
-    "contributingFactors",
-    "lessons",
-    "preventionPlan",
-    "epitaph",
-  ],
-};
 
 export async function POST(request: NextRequest) {
   try {
@@ -65,19 +18,25 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // Cap inputs to stay within token limits (Requirement 6.1, 6.2)
+    const truncatedNotes = (notes || "").slice(0, 5000);
+    const truncatedRejectionEmail = (rejectionEmail || "").slice(0, 5000);
+
     const context = [
       `Role: ${role}`,
       `Company: ${company || "unknown"}`,
       `Stage reached before rejection: ${stage}`,
-      notes ? `Candidate notes: ${notes}` : null,
-      rejectionEmail ? `Rejection email received:\n${rejectionEmail}` : null,
+      truncatedNotes ? `Candidate notes: ${truncatedNotes}` : null,
+      truncatedRejectionEmail
+        ? `Rejection email received:\n${truncatedRejectionEmail}`
+        : null,
     ]
       .filter(Boolean)
       .join("\n\n");
 
     const response = await client.messages.create({
       model: "claude-opus-4-5",
-      max_tokens: 1024,
+      max_tokens: 16000,
       system: `You are Dr. Cornelius Grimsby, a darkly funny Victorian coroner who specialises in the post-mortem analysis of failed job applications. You write autopsy reports that are equal parts wit and genuine wisdom. Your voice is theatrical and slightly macabre, but always kind and constructive — you are helping the living avoid the same fate.
 
 RULES:
@@ -114,6 +73,17 @@ RULES:
         report.epitaph = report.epitaph.slice(0, 57) + "...";
       }
 
+      // Validate before returning (Requirement 5.4, 5.5)
+      if (!validateAutopsyReport(report)) {
+        return NextResponse.json(
+          {
+            error:
+              "The coroner's report failed validation — the examination was inconclusive.",
+          },
+          { status: 500 }
+        );
+      }
+
       return NextResponse.json(report);
     }
 
@@ -125,6 +95,18 @@ RULES:
         if (parsed.epitaph && parsed.epitaph.length > 60) {
           parsed.epitaph = parsed.epitaph.slice(0, 57) + "...";
         }
+
+        // Validate before returning (Requirement 5.4, 5.5)
+        if (!validateAutopsyReport(parsed)) {
+          return NextResponse.json(
+            {
+              error:
+                "The coroner's report failed validation — the examination was inconclusive.",
+            },
+            { status: 500 }
+          );
+        }
+
         return NextResponse.json(parsed);
       } catch {
         // fall through
@@ -132,7 +114,10 @@ RULES:
     }
 
     return NextResponse.json(
-      { error: "The coroner's quill ran dry — no structured report was produced." },
+      {
+        error:
+          "The coroner's quill ran dry — no structured report was produced.",
+      },
       { status: 500 }
     );
   } catch (err: unknown) {

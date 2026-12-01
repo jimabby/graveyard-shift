@@ -7,8 +7,14 @@ import {
   computeResurrectionDate,
   isGhost,
   DEFAULT_SETTINGS,
+  getLocalDateString,
+  buildNewApplication,
+  buildMarkRejectedPatch,
+  buildBuryGhostPatch,
+  buildMarkAlivePatch,
+  buildResurrectedApplication,
 } from "@/lib/types";
-import type { Application, AppSettings } from "@/lib/types";
+import type { Application, AppSettings, NewApplicationFields } from "@/lib/types";
 
 import { GraveyardScene } from "@/components/graveyard/GraveyardScene";
 import { Toolbar } from "@/components/ui/Toolbar";
@@ -50,14 +56,37 @@ export default function Home() {
 
   async function handleSaveApplication(patch: Partial<Application>) {
     if (modal.type === "edit" && modal.app.id != null) {
-      await db.applications.update(modal.app.id, patch);
+      // If cooldownMonths changed and the app has a dateOfDeath, recalculate resurrectionDate
+      const editPatch = { ...patch };
+      if (
+        editPatch.cooldownMonths !== undefined &&
+        editPatch.cooldownMonths !== modal.app.cooldownMonths
+      ) {
+        const dod = editPatch.dateOfDeath ?? modal.app.dateOfDeath;
+        if (dod) {
+          editPatch.resurrectionDate = computeResurrectionDate(
+            dod,
+            editPatch.cooldownMonths
+          );
+        }
+      }
+      await db.applications.update(modal.app.id, editPatch);
     } else {
-      await db.applications.add({
-        ...(patch as Application),
-        status: "Active",
-        lastUpdated: new Date().toISOString(),
-        cooldownMonths: settings.defaultCooldownMonths,
-      });
+      // Build the new record via buildNewApplication to centralise death-field logic
+      const fields: NewApplicationFields = {
+        company: (patch.company ?? "") as string,
+        role: (patch.role ?? "") as string,
+        dateApplied: (patch.dateApplied ?? getLocalDateString()) as string,
+        stage: patch.stage ?? "Applied",
+        status: (patch.status === "Rejected" ? "Rejected" : "Active") as "Active" | "Rejected",
+        notes: (patch.notes ?? "") as string,
+        rejectionEmail: (patch.rejectionEmail ?? "") as string,
+        cooldownMonths: patch.cooldownMonths ?? settings.defaultCooldownMonths,
+        // Map dateOfDeath (set by form for Rejected) to rejectionDate
+        rejectionDate: patch.dateOfDeath,
+      };
+      const newApp = buildNewApplication(fields, settings);
+      await db.applications.add(newApp as Application);
     }
     setModal({ type: "none" });
   }
@@ -101,8 +130,17 @@ export default function Home() {
     if (updated) setModal({ type: "autopsy", app: updated });
   }
 
-  // ── Ghost actions ──────────────────────────────────────────────────────────
+  // ── Mark as Rejected ───────────────────────────────────────────────────────
 
+  async function handleMarkRejected(app: Application, date: string) {
+    if (app.id == null) return;
+    const patch = buildMarkRejectedPatch(app, date);
+    if (Object.keys(patch).length === 0) return; // invalid transition, no-op
+    await db.applications.update(app.id, patch);
+    setModal({ type: "none" });
+  }
+
+  // ── Ghost actions ──────────────────────────────────────────────────────────
   async function handleDraftFollowUp(app: Application): Promise<void> {
     if (app.id == null) throw new Error("Application has no ID");
 
@@ -133,23 +171,13 @@ export default function Home() {
 
   async function handleMarkAlive(app: Application) {
     if (app.id == null) return;
-    await db.applications.update(app.id, {
-      status: "Active",
-      lastUpdated: new Date().toISOString(),
-    });
+    await db.applications.update(app.id, buildMarkAlivePatch(app));
     setModal({ type: "none" });
   }
 
   async function handleBuryGhost(app: Application) {
     if (app.id == null) return;
-    const now = new Date().toISOString().split("T")[0];
-    await db.applications.update(app.id, {
-      status: "Ghosted",
-      dateOfDeath: now,
-      stageOfDeath: app.stage,
-      resurrectionDate: computeResurrectionDate(now, app.cooldownMonths),
-      lastUpdated: new Date().toISOString(),
-    });
+    await db.applications.update(app.id, buildBuryGhostPatch(app));
     setModal({ type: "none" });
   }
 
@@ -157,22 +185,7 @@ export default function Home() {
 
   async function handleResurrect(grave: Application, checklist: boolean[]) {
     if (grave.id == null) return;
-
-    const now = new Date().toISOString();
-    const newApp: Omit<Application, "id"> = {
-      company: grave.company,
-      role: grave.role,
-      dateApplied: now.split("T")[0],
-      stage: "Applied",
-      status: "Active",
-      notes: "",
-      rejectionEmail: "",
-      cooldownMonths: grave.cooldownMonths,
-      lastUpdated: now,
-      parentGraveId: grave.id,
-      preventionPlanChecklist: checklist,
-    };
-
+    const newApp = buildResurrectedApplication(grave, checklist);
     await db.applications.add(newApp as Application);
     setModal({ type: "none" });
   }
@@ -262,6 +275,7 @@ export default function Home() {
           }
           onEdit={() => setModal({ type: "edit", app: modal.app })}
           autopsyError={modal.error}
+          onMarkRejected={handleMarkRejected}
         />
       )}
 

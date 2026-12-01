@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import type { Application } from "@/lib/types";
 import { isReadyToResurrect, STAGE_TO_TOMBSTONE } from "@/lib/types";
 
@@ -13,6 +14,12 @@ export function Tombstone({ application, onClick }: TombstoneProps) {
     ? STAGE_TO_TOMBSTONE[application.stageOfDeath]
     : "simple";
   const ready = isReadyToResurrect(application);
+  const [daysSilent] = useState(
+    () =>
+      Math.floor(
+        (Date.now() - new Date(application.lastUpdated).getTime()) / 86400000
+      )
+  );
 
   return (
     <button
@@ -233,6 +240,10 @@ export function GhostFigure({
   application: Application;
   onClick: () => void;
 }) {
+  const daysSilent = Math.floor(
+    (Date.now() - new Date(application.lastUpdated).getTime()) / 86400000
+  );
+
   return (
     <button
       onClick={onClick}
@@ -286,7 +297,7 @@ export function GhostFigure({
           className="text-xs mt-0.5"
           style={{ color: "#6878988", fontSize: "9px" }}
         >
-          👻 {Math.floor((Date.now() - new Date(application.lastUpdated).getTime()) / 86400000)}d silent
+          👻 {daysSilent}d silent
         </div>
       </div>
     </button>

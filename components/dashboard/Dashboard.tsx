@@ -1,53 +1,24 @@
 "use client";
 
 import type { Application } from "@/lib/types";
-import { isReadyToResurrect } from "@/lib/types";
+import { computeDashboardStats, isReadyToResurrect } from "@/lib/types";
 
 interface DashboardProps {
   applications: Application[];
 }
 
 export function Dashboard({ applications }: DashboardProps) {
-  const graves = applications.filter(
-    (a) => a.status === "Rejected" || a.status === "Ghosted"
-  );
-  const rejected = applications.filter((a) => a.status === "Rejected");
-  const ghosted = applications.filter((a) => a.status === "Ghosted");
+  const {
+    totalGraves,
+    rejected,
+    ghosted,
+    readyToResurrect,
+    byStage,
+    topFatalWounds,
+    upcomingResurrections,
+  } = computeDashboardStats(applications);
 
-  // Deaths by stage
-  const byStage: Record<string, number> = {};
-  for (const a of graves) {
-    const s = a.stageOfDeath ?? "Unknown";
-    byStage[s] = (byStage[s] ?? 0) + 1;
-  }
-
-  // Most common fatal wounds
-  const woundCounts: Record<string, number> = {};
-  for (const a of graves) {
-    if (a.autopsy?.fatalWound) {
-      const wound = a.autopsy.fatalWound.slice(0, 60);
-      woundCounts[wound] = (woundCounts[wound] ?? 0) + 1;
-    }
-  }
-  const topWounds = Object.entries(woundCounts)
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, 5);
-
-  // Upcoming resurrections
-  const upcoming = applications
-    .filter(
-      (a) =>
-        (a.status === "Rejected" || a.status === "Ghosted") &&
-        a.resurrectionDate
-    )
-    .sort((a, b) =>
-      (a.resurrectionDate ?? "").localeCompare(b.resurrectionDate ?? "")
-    )
-    .slice(0, 5);
-
-  const readyNow = upcoming.filter(isReadyToResurrect);
-
-  if (graves.length === 0) return null;
+  if (totalGraves === 0) return null;
 
   return (
     <div
@@ -70,25 +41,25 @@ export function Dashboard({ applications }: DashboardProps) {
         {[
           {
             label: "Graves",
-            value: graves.length,
+            value: totalGraves,
             color: "#7c5cbf",
             icon: "🪦",
           },
           {
             label: "Rejected",
-            value: rejected.length,
+            value: rejected,
             color: "#e06060",
             icon: "✗",
           },
           {
             label: "Ghosted",
-            value: ghosted.length,
+            value: ghosted,
             color: "#a8b8d8",
             icon: "👻",
           },
           {
             label: "Ready to Rise",
-            value: readyNow.length,
+            value: readyToResurrect,
             color: "#9b6dff",
             icon: "☽",
           },
@@ -144,7 +115,7 @@ export function Dashboard({ applications }: DashboardProps) {
                 <div
                   className="h-full rounded-full transition-all duration-500"
                   style={{
-                    width: `${(count / graves.length) * 100}%`,
+                    width: `${(count / totalGraves) * 100}%`,
                     background:
                       "linear-gradient(to right, #7c5cbf, #9b6dff)",
                   }}
@@ -158,12 +129,12 @@ export function Dashboard({ applications }: DashboardProps) {
           ))}
         </div>
         <p className="text-xs mt-1" style={{ color: "#4a4a6a" }}>
-          {graves.length} grave{graves.length !== 1 ? "s" : ""} total
+          {totalGraves} grave{totalGraves !== 1 ? "s" : ""} total
         </p>
       </div>
 
       {/* Top fatal wounds */}
-      {topWounds.length > 0 && (
+      {topFatalWounds.length > 0 && (
         <div>
           <h3
             className="text-xs font-spooky tracking-widest uppercase mb-3"
@@ -172,7 +143,7 @@ export function Dashboard({ applications }: DashboardProps) {
             Most Common Fatal Wounds
           </h3>
           <ul className="space-y-1.5">
-            {topWounds.map(([wound, count], i) => (
+            {topFatalWounds.map(({ wound, count }, i) => (
               <li
                 key={i}
                 className="flex items-start gap-2 text-xs"
@@ -190,7 +161,7 @@ export function Dashboard({ applications }: DashboardProps) {
       )}
 
       {/* Upcoming resurrections */}
-      {upcoming.length > 0 && (
+      {upcomingResurrections.length > 0 && (
         <div>
           <h3
             className="text-xs font-spooky tracking-widest uppercase mb-3"
@@ -199,7 +170,7 @@ export function Dashboard({ applications }: DashboardProps) {
             Upcoming Resurrections
           </h3>
           <ul className="space-y-2">
-            {upcoming.map((a) => {
+            {upcomingResurrections.map((a) => {
               const rdy = isReadyToResurrect(a);
               return (
                 <li

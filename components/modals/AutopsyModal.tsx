@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Modal } from "./Modal";
 import type { Application, AutopsyReport } from "@/lib/types";
-import { isReadyToResurrect } from "@/lib/types";
+import { isReadyToResurrect, getLocalDateString } from "@/lib/types";
 
 interface AutopsyModalProps {
   application: Application;
@@ -12,6 +12,7 @@ interface AutopsyModalProps {
   onResurrect: () => void;
   onEdit: () => void;
   autopsyError?: string;
+  onMarkRejected?: (app: Application, date: string) => void;
 }
 
 export function AutopsyModal({
@@ -21,9 +22,12 @@ export function AutopsyModal({
   onResurrect,
   onEdit,
   autopsyError,
+  onMarkRejected,
 }: AutopsyModalProps) {
   const [loading, setLoading] = useState(false);
   const [localError, setLocalError] = useState("");
+  const [showRejectPicker, setShowRejectPicker] = useState(false);
+  const [rejectDate, setRejectDate] = useState(getLocalDateString());
 
   const isGrave =
     application.status === "Rejected" || application.status === "Ghosted";
@@ -189,13 +193,27 @@ export function AutopsyModal({
 
       {/* Footer actions */}
       <div className="flex justify-between gap-3 mt-6 pt-4" style={{ borderTop: "1px solid rgba(255,255,255,0.06)" }}>
-        <button
-          onClick={onEdit}
-          className="text-sm px-4 py-2 rounded transition-colors hover:bg-white/5 focus-visible:ring-2 focus-visible:ring-grave-glow"
-          style={{ border: "1px solid rgba(255,255,255,0.1)", color: "#8888a8" }}
-        >
-          ✏ Edit
-        </button>
+        <div className="flex gap-2 flex-wrap">
+          <button
+            onClick={onEdit}
+            className="text-sm px-4 py-2 rounded transition-colors hover:bg-white/5 focus-visible:ring-2 focus-visible:ring-grave-glow"
+            style={{ border: "1px solid rgba(255,255,255,0.1)", color: "#8888a8" }}
+          >
+            ✏ Edit
+          </button>
+          {application.status === "Active" && onMarkRejected && (
+            <button
+              onClick={() => {
+                setShowRejectPicker((v) => !v);
+                setRejectDate(getLocalDateString());
+              }}
+              className="text-sm px-4 py-2 rounded transition-colors hover:bg-white/5 focus-visible:ring-2 focus-visible:ring-grave-glow"
+              style={{ border: "1px solid rgba(139,26,26,0.4)", color: "#e08080" }}
+            >
+              🪦 Mark as Rejected
+            </button>
+          )}
+        </div>
         <button
           onClick={onClose}
           className="text-sm px-4 py-2 rounded transition-colors hover:bg-white/5 focus-visible:ring-2 focus-visible:ring-grave-glow"
@@ -204,6 +222,55 @@ export function AutopsyModal({
           Close
         </button>
       </div>
+
+      {/* Inline rejection date picker */}
+      {showRejectPicker && application.status === "Active" && onMarkRejected && (
+        <div
+          className="mt-3 p-3 rounded flex flex-wrap items-center gap-3"
+          style={{
+            background: "rgba(139,26,26,0.1)",
+            border: "1px solid rgba(139,26,26,0.3)",
+          }}
+        >
+          <label className="text-xs" style={{ color: "#e08080" }}>
+            Date rejected:
+          </label>
+          <input
+            type="date"
+            value={rejectDate}
+            max={getLocalDateString()}
+            onChange={(e) => setRejectDate(e.target.value)}
+            className="text-sm rounded px-2 py-1 focus-visible:ring-2 focus-visible:ring-grave-glow"
+            style={{
+              background: "rgba(255,255,255,0.05)",
+              border: "1px solid rgba(139,26,26,0.4)",
+              color: "#c8c8d8",
+            }}
+          />
+          <button
+            onClick={() => {
+              onMarkRejected(application, rejectDate);
+              setShowRejectPicker(false);
+            }}
+            disabled={!rejectDate}
+            className="text-sm px-4 py-1.5 rounded transition-all hover:scale-105 focus-visible:ring-2 focus-visible:ring-grave-glow disabled:opacity-50 disabled:cursor-not-allowed"
+            style={{
+              background: "rgba(139,26,26,0.25)",
+              border: "1px solid rgba(139,26,26,0.5)",
+              color: "#e08080",
+            }}
+          >
+            Confirm
+          </button>
+          <button
+            onClick={() => setShowRejectPicker(false)}
+            className="text-xs px-3 py-1.5 rounded transition-colors hover:bg-white/5 focus-visible:ring-2 focus-visible:ring-grave-glow"
+            style={{ border: "1px solid rgba(255,255,255,0.1)", color: "#8888a8" }}
+          >
+            Cancel
+          </button>
+        </div>
+      )}
     </Modal>
   );
 }
