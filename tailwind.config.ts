@@ -22,6 +22,16 @@ const config: Config = {
           moss: "#2d5a3d",
           gold: "#c8a84b",
           glow: "#9b6dff",
+          // Text tokens (costume-polish spec); contrast is on grave-bg
+          muted: "#8888a8", // 5.77:1 secondary text, hints
+          dim: "#7878a8", // 4.75:1 de-emphasised text
+          subtle: "#7888a8", // 5.54:1 ghost-panel secondary text
+          label: "#9898b8", // 7.07:1 form labels
+          lift: "#c8a8ff", // 9.88:1 resurrection / primary accent text
+          rise: "#e08080", // 7.12:1 danger text
+          reject: "#e06060", // 5.65:1 Rejected badge
+          alive: "#6acc7a", // 9.90:1 Active / "Still Alive"
+          green: "#4a8a5a", // 4.77:1 Active headings, 16px+ only
         },
       },
       fontFamily: {

@@ -8,53 +8,66 @@ interface ModalProps {
   onClose: () => void;
   children: React.ReactNode;
   wide?: boolean;
+  /** CSS selector for the element to focus on open; defaults to the first focusable */
+  initialFocusSelector?: string;
 }
 
-export function Modal({ title, onClose, children, wide }: ModalProps) {
+const FOCUSABLE =
+  'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+export function Modal({ title, onClose, children, wide, initialFocusSelector }: ModalProps) {
   const overlayRef = useRef<HTMLDivElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
 
-  // Trap focus
+  // The parent passes a new onClose on every render; keep the latest in a ref
+  // so the key handler below can be set up once.
+  const onCloseRef = useRef(onClose);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  });
+
+  // Focus once on open, and trap Tab inside the dialog (costume-polish Requirement 6).
+  // Empty deps: re-running on re-render used to pull focus back to the × button.
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
 
-    const focusable = dialog.querySelectorAll<HTMLElement>(
-      'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
-    );
-    const first = focusable[0];
-    const last = focusable[focusable.length - 1];
-
-    first?.focus();
+    const initial = initialFocusSelector
+      ? dialog.querySelector<HTMLElement>(initialFocusSelector)
+      : null;
+    (initial ?? dialog.querySelector<HTMLElement>(FOCUSABLE))?.focus();
 
     function handleKeyDown(e: KeyboardEvent) {
       if (e.key === "Escape") {
-        onClose();
+        onCloseRef.current();
         return;
       }
-      if (e.key === "Tab") {
-        if (e.shiftKey) {
-          if (document.activeElement === first) {
-            e.preventDefault();
-            last?.focus();
-          }
-        } else {
-          if (document.activeElement === last) {
-            e.preventDefault();
-            first?.focus();
-          }
-        }
+      if (e.key !== "Tab" || !dialog) return;
+      // Read the focusable elements now: fields can appear after opening
+      const focusable = dialog.querySelectorAll<HTMLElement>(FOCUSABLE);
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last?.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first?.focus();
       }
     }
 
     document.addEventListener("keydown", handleKeyDown);
     return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [onClose]);
+    // Runs once on mount by design; initialFocusSelector only matters at open.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Lock body scroll
   useEffect(() => {
     document.body.style.overflow = "hidden";
-    return () => { document.body.style.overflow = ""; };
+    return () => {
+      document.body.style.overflow = "";
+    };
   }, []);
 
   function handleOverlayClick(e: React.MouseEvent) {
@@ -92,16 +105,12 @@ export function Modal({ title, onClose, children, wide }: ModalProps) {
             background: "rgba(255,255,255,0.02)",
           }}
         >
-          <h2
-            className="font-spooky text-lg tracking-wide"
-            style={{ color: "#f0e8c0" }}
-          >
+          <h2 className="font-spooky text-lg tracking-wide text-grave-moon">
             {title}
           </h2>
           <button
             onClick={onClose}
-            className="text-xl leading-none w-8 h-8 flex items-center justify-center rounded transition-colors hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-grave-glow"
-            style={{ color: "#7878a8" }}
+            className="text-xl leading-none w-8 h-8 flex items-center justify-center rounded transition-colors hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-grave-glow text-grave-dim"
             aria-label="Close dialog"
           >
             ×

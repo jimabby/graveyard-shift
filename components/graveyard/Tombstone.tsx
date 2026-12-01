@@ -9,6 +9,14 @@ import {
   STAGE_TO_TOMBSTONE,
 } from "@/lib/types";
 
+/** Screen-reader label in the spooky-ui.md format (costume-polish Requirement 4) */
+export function tombstoneAriaLabel(app: Application): string {
+  const verb = app.status === "Ghosted" ? "ghosted" : "rejected";
+  const datePart = app.dateOfDeath ? `, ${verb} ${formatLocalDate(app.dateOfDeath)}` : "";
+  const readyPart = isReadyToResurrect(app) ? ", ready to resurrect" : "";
+  return `Grave: ${app.role} at ${app.company}${datePart}${readyPart}`;
+}
+
 interface TombstoneProps {
   application: Application;
   onClick: () => void;
@@ -28,27 +36,19 @@ export function Tombstone({ application, onClick }: TombstoneProps) {
         hover:scale-105 focus-visible:scale-105
         ${ready ? "animate-grave-glow" : ""}
       `}
-      aria-label={`${application.company} — ${application.role}. Click to view autopsy.`}
+      aria-label={tombstoneAriaLabel(application)}
     >
       <TombstoneShape style={style} ready={ready}>
-        <div className="text-center px-2 py-1">
-          <div
-            className="text-xs font-spooky tracking-wide truncate"
-            style={{ color: "#c8c8d8" }}
-          >
+        {/* Tombstone text: only fog and label reach 4.5:1 on the stone */}
+        <div className="text-center px-2 py-1 break-words">
+          <div className="text-xs font-spooky tracking-wide text-grave-fog">
             {application.company}
           </div>
-          <div
-            className="text-xs mt-0.5 italic truncate"
-            style={{ color: "#9898a8", fontSize: "10px" }}
-          >
+          <div className="text-xs mt-0.5 italic text-grave-label">
             {application.role}
           </div>
           {application.dateOfDeath && (
-            <div
-              className="text-xs mt-1"
-              style={{ color: "#a8a8b8", fontSize: "9px" }}
-            >
+            <div className="text-xs mt-1 text-grave-label">
               †{" "}
               {formatLocalDate(application.dateOfDeath, {
                 month: "short",
@@ -58,26 +58,18 @@ export function Tombstone({ application, onClick }: TombstoneProps) {
             </div>
           )}
           {application.autopsy?.epitaph && (
-            <div
-              className="text-xs mt-1 italic leading-tight"
-              style={{
-                color: "#a8a8b8",
-                fontSize: "9px",
-                fontFamily: "'IM Fell English', Georgia, serif",
-              }}
-            >
+            <div className="text-xs mt-1 italic leading-snug font-body text-grave-label">
               &ldquo;{application.autopsy.epitaph}&rdquo;
             </div>
           )}
         </div>
       </TombstoneShape>
 
-      {/* Resurrection glow indicator */}
+      {/* Resurrection indicator; the button's label already says so */}
       {ready && (
         <div
-          className="absolute -bottom-6 left-1/2 -translate-x-1/2 whitespace-nowrap text-xs font-spooky"
-          style={{ color: "#9b6dff" }}
-          aria-label="Ready to resurrect"
+          className="absolute -bottom-6 left-1/2 -translate-x-1/2 whitespace-nowrap text-xs font-spooky text-grave-glow"
+          aria-hidden="true"
         >
           ✦ Rise ✦
         </div>
@@ -92,13 +84,14 @@ interface TombstoneShapeProps {
   children: React.ReactNode;
 }
 
+// Shapes grow to fit their text (a minimum width, wrapping past a maximum)
+// instead of truncating long company names.
 function TombstoneShape({ style, ready, children }: TombstoneShapeProps) {
   const baseStyle: React.CSSProperties = {
     background: ready
       ? "linear-gradient(to bottom, #2a2a4e, #1a1a3e)"
       : "linear-gradient(to bottom, #2a2a3e, #1a1a2a)",
     border: `2px solid ${ready ? "#9b6dff88" : "#3a3a5e"}`,
-    color: "#c8c8d8",
     boxShadow: ready
       ? "0 0 15px #9b6dff44, 0 0 30px #9b6dff22, inset 0 0 10px #9b6dff11"
       : "0 4px 12px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,255,255,0.05)",
@@ -107,7 +100,7 @@ function TombstoneShape({ style, ready, children }: TombstoneShapeProps) {
   if (style === "simple") {
     return (
       <div
-        className="relative w-24 flex flex-col"
+        className="relative min-w-24 max-w-44 flex flex-col"
         style={{ ...baseStyle, borderRadius: "50% 50% 4px 4px / 20px 20px 4px 4px" }}
       >
         <div style={{ padding: "12px 4px 8px" }}>{children}</div>
@@ -116,36 +109,24 @@ function TombstoneShape({ style, ready, children }: TombstoneShapeProps) {
   }
 
   if (style === "cross") {
+    // A cross above a stone plaque that carries the text
     return (
-      <div className="relative w-24" style={{ height: "120px" }}>
-        {/* Vertical bar */}
+      <div className="relative min-w-24 max-w-44 flex flex-col items-center">
+        <div className="relative w-16 h-16" aria-hidden="true">
+          <div
+            className="absolute left-1/2 -translate-x-1/2 top-0"
+            style={{ ...baseStyle, width: "18px", height: "64px", borderRadius: "3px 3px 0 0" }}
+          />
+          <div
+            className="absolute left-1/2 -translate-x-1/2"
+            style={{ ...baseStyle, top: "14px", width: "56px", height: "16px", borderRadius: "2px" }}
+          />
+        </div>
         <div
-          className="absolute left-1/2 -translate-x-1/2 top-0"
-          style={{
-            ...baseStyle,
-            width: "36px",
-            height: "120px",
-            borderRadius: "4px 4px 2px 2px",
-          }}
-        />
-        {/* Horizontal bar */}
-        <div
-          className="absolute top-6 left-1/2 -translate-x-1/2"
-          style={{
-            ...baseStyle,
-            width: "72px",
-            height: "24px",
-            borderRadius: "2px",
-          }}
-        />
-        {/* Text overlay */}
-        <div
-          className="absolute bottom-2 left-1/2 -translate-x-1/2 w-20 text-center"
-          style={{ zIndex: 1 }}
+          className="w-full -mt-0.5"
+          style={{ ...baseStyle, borderRadius: "4px", padding: "8px 4px" }}
         >
-          <div className="text-xs font-spooky truncate" style={{ color: "#c8c8d8", fontSize: "9px" }}>
-            {children}
-          </div>
+          {children}
         </div>
       </div>
     );
@@ -153,11 +134,9 @@ function TombstoneShape({ style, ready, children }: TombstoneShapeProps) {
 
   if (style === "obelisk") {
     return (
-      <div
-        className="relative w-20 flex flex-col items-center"
-        style={{ height: "130px" }}
-      >
+      <div className="relative min-w-24 max-w-44 flex flex-col items-center">
         <div
+          aria-hidden="true"
           style={{
             ...baseStyle,
             width: "12px",
@@ -167,6 +146,7 @@ function TombstoneShape({ style, ready, children }: TombstoneShapeProps) {
           }}
         />
         <div
+          aria-hidden="true"
           style={{
             ...baseStyle,
             width: "56px",
@@ -177,15 +157,8 @@ function TombstoneShape({ style, ready, children }: TombstoneShapeProps) {
           }}
         />
         <div
-          style={{
-            ...baseStyle,
-            width: "72px",
-            flex: 1,
-            borderRadius: "0 0 2px 2px",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-          }}
+          className="w-full flex items-center justify-center"
+          style={{ ...baseStyle, minHeight: "80px", borderRadius: "0 0 2px 2px" }}
         >
           <div className="text-center px-1">{children}</div>
         </div>
@@ -196,7 +169,7 @@ function TombstoneShape({ style, ready, children }: TombstoneShapeProps) {
   // ornate
   return (
     <div
-      className="relative w-28 flex flex-col"
+      className="relative min-w-28 max-w-44 flex flex-col"
       style={{
         ...baseStyle,
         borderRadius: "50% 50% 4px 4px / 24px 24px 4px 4px",
@@ -204,25 +177,20 @@ function TombstoneShape({ style, ready, children }: TombstoneShapeProps) {
         borderStyle: "double",
       }}
     >
-      {/* Ornate top decoration */}
       <div
-        className="absolute -top-2 left-1/2 -translate-x-1/2 text-sm"
-        style={{ color: ready ? "#9b6dff" : "#6a6a8e" }}
+        className={`absolute -top-2 left-1/2 -translate-x-1/2 text-sm ${ready ? "text-grave-glow" : "text-grave-dim"}`}
         aria-hidden="true"
       >
         ✦
       </div>
-      {/* Side decorations */}
       <div
-        className="absolute top-8 -left-1 text-xs"
-        style={{ color: ready ? "#9b6dff88" : "#4a4a6e" }}
+        className={`absolute top-8 -left-1 text-xs ${ready ? "text-grave-glow" : "text-grave-dim"}`}
         aria-hidden="true"
       >
         ❧
       </div>
       <div
-        className="absolute top-8 -right-1 text-xs"
-        style={{ color: ready ? "#9b6dff88" : "#4a4a6e" }}
+        className={`absolute top-8 -right-1 text-xs ${ready ? "text-grave-glow" : "text-grave-dim"}`}
         aria-hidden="true"
       >
         ❧
@@ -246,7 +214,7 @@ export function GhostFigure({
     <button
       onClick={onClick}
       className="relative group animate-ghost-float cursor-pointer transition-opacity duration-200 hover:opacity-90 focus-visible:opacity-90"
-      aria-label={`${application.company} ghost — ${application.role}. Click to view options.`}
+      aria-label={`Ghost: ${application.role} at ${application.company}, silent ${daysSilent} days`}
     >
       <div className="text-center">
         {/* Ghost SVG */}
@@ -279,23 +247,12 @@ export function GhostFigure({
           </svg>
         </div>
 
-        <div
-          className="text-xs font-spooky tracking-wide mt-1 truncate max-w-20"
-          style={{ color: "#a8b8d8" }}
-        >
-          {application.company}
-        </div>
-        <div
-          className="text-xs italic truncate max-w-20"
-          style={{ color: "#7888a8", fontSize: "9px" }}
-        >
-          {application.role}
-        </div>
-        <div
-          className="text-xs mt-0.5"
-          style={{ color: "#7888a8", fontSize: "9px" }}
-        >
-          👻 {daysSilent}d silent
+        <div className="min-w-0 max-w-32 mx-auto break-words">
+          <div className="text-xs font-spooky tracking-wide mt-1 text-grave-ghost">
+            {application.company}
+          </div>
+          <div className="text-xs italic text-grave-subtle">{application.role}</div>
+          <div className="text-xs mt-0.5 text-grave-subtle">👻 {daysSilent}d silent</div>
         </div>
       </div>
     </button>

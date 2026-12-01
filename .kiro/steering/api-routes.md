@@ -1,18 +1,30 @@
 # API Route Conventions
 
-All API routes (`app/api/**/route.ts`) must follow these patterns. The helpers live in `lib/apiHelpers.ts`.
+All API routes (`app/api/**/route.ts`) must follow these patterns. The helpers live in `lib/apiHelpers.ts` and `lib/aiProvider.ts`.
+
+## Which key and provider
+
+- Read the request's own key with `userKeyFrom(body)` and its provider with `providerFrom(body)`.
+- Get the key with `resolveApiKey(userKey, process.env.ANTHROPIC_API_KEY)`: the user's key wins, the server key is the fallback. If it returns `null`, return `missingKeyResponse()` straight away.
+- Get the provider with `selectProvider(bodyProvider, !!userKey)`. The server key is always Anthropic.
+- Never log the request body or the key. Some providers echo part of a rejected key in their error message, so `callAi` logs only error names and statuses.
 
 ## Input validation
 
-- Check for a missing or invalid `ANTHROPIC_API_KEY` with `missingKeyResponse()`. Call it before doing any other work so the route fails fast with a consistent error shape.
-- Cap every user-supplied text field with `capText(value, maxLength)` before passing it to Claude. This prevents oversized prompts and enforces a known upper bound on token usage.
+- Cap every user-supplied text field with `capText(value, maxLength)` (`MAX_SHORT_TEXT` for names, `MAX_LONG_TEXT` for notes and emails) before it reaches a model.
+
+## Calling a model
+
+- Call `callAi(provider, key, { model: DEFAULT_MODEL[provider], system, userMessage, maxTokens, tool? })`. Never import `@anthropic-ai/sdk` or `openai` in a route.
+- A `tool_result` response is the structured answer; for a `text` response, try `parseModelJson(text)`.
+- Validate every structured answer with its validator (`validateAutopsyReport`, `validateParsedRejection`) whichever provider wrote it.
 
 ## Error responses
 
-- Return all error responses through `coronerErrorResponse(message, status?)`. This keeps error shape consistent across routes and maintains the coroner voice for any client-side display.
-- Do not construct `NextResponse.json({ error: ... })` by hand in a route handler; use `coronerErrorResponse` instead.
+- For a user-facing failure, `throw new CoronerError(message, status)` with a message in the coroner voice that says what to do next. `callAi` already throws CoronerErrors for wrong keys (401), rate limits (429) and provider outages (503).
+- Every route's `catch` returns `coronerErrorResponse(err, "<Route name>")`. Do not construct `NextResponse.json({ error: ... })` by hand in a route handler.
 
 ## What routes should not do
 
-- Routes are thin: build a prompt, call Claude, extract the tool-use result, clamp the epitaph if present, and return JSON. Keep business logic in `lib/autopsy.ts` or `lib/types.ts`.
+- Routes are thin: resolve the key, cap the inputs, call `callAi`, validate, and return JSON. Keep business logic in `lib/autopsy.ts` or `lib/types.ts`.
 - No persistence. Routes never read from or write to IndexedDB or any other store.

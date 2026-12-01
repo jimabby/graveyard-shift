@@ -8,17 +8,17 @@ Five clean-up areas, ordered so that the token foundation lands first (Tasks 1�
 
 ## Tasks
 
-- [ ] 1. Add nine new tokens to `tailwind.config.ts`
+- [x] 1. Add nine new tokens to `tailwind.config.ts`
   - Under `theme.extend.colors.grave`, add: `muted: "#8888a8"`, `dim: "#7878a8"`, `subtle: "#7888a8"`, `label: "#9898b8"`, `lift: "#c8a8ff"`, `rise: "#e08080"`, `reject: "#e06060"`, `alive: "#6acc7a"`, `green: "#4a8a5a"`.
   - Do not change or remove any existing token.
   - _Requirements: 1.1, 1.2_
 
-- [ ] 2. Update `spooky-ui.md` to document the new tokens
+- [x] 2. Update `spooky-ui.md` to document the new tokens
   - In the "Colours and fonts" section, append the nine new tokens with their hex values, contrast ratios, and intended uses (see design.md "New tokens for text" block).
   - Note that `grave-dim` and `grave-green` must be used at 16 px or larger (they pass AA at that size, 4.75:1 and 4.77:1 respectively).
   - _Requirements: 1.3_
 
-- [ ] 3. Replace inline hex in `components/graveyard/GraveyardScene.tsx`
+- [x] 3. Replace inline hex in `components/graveyard/GraveyardScene.tsx`
   - Apply the hex-to-token mapping from design.md.
   - `#f0e8c0` → `text-grave-moon` (title).
   - `#7878a8` → `text-grave-dim` (subtitle, ghost section description).
@@ -37,7 +37,7 @@ Five clean-up areas, ordered so that the token foundation lands first (Tasks 1�
   - `#4a8a5a` or `#c8a84b` → `text-grave-green` / `text-grave-gold` on the ActiveRow status badge (conditional expression — convert to `className` with ternary).
   - _Requirements: 2.1, 2.2_
 
-- [ ] 4. Replace inline hex in `components/graveyard/Tombstone.tsx` (colour only — sizes handled in Task 11)
+- [x] 4. Replace inline hex in `components/graveyard/Tombstone.tsx` (colour only — sizes handled in Task 11)
   - `#c8c8d8` → `text-grave-fog` (company name).
   - `#9898a8` → `text-grave-label` (role).
   - `#a8a8b8` → `text-grave-label` (date of death, epitaph).
@@ -49,12 +49,12 @@ Five clean-up areas, ordered so that the token foundation lands first (Tasks 1�
   - Do not touch SVG `fill`, `stopColor`, or gradient `background` strings.
   - _Requirements: 2.1_
 
-- [ ] 5. Replace inline hex in `components/modals/Modal.tsx`
+- [x] 5. Replace inline hex in `components/modals/Modal.tsx`
   - `#f0e8c0` → `text-grave-moon` (title).
   - `#7878a8` → `text-grave-dim` (× button).
   - _Requirements: 2.1_
 
-- [ ] 6. Replace inline hex in `components/modals/AutopsyModal.tsx` (non-paper zone)
+- [x] 6. Replace inline hex in `components/modals/AutopsyModal.tsx` (non-paper zone)
   - `#c8c8d8` → `text-grave-fog` (role heading in app header).
   - `#8888a8` → `text-grave-muted` (company, meta row, notes, error area, close button).
   - `#8b4040` → keep as `style` (it's an icon span for `†`, not body text — border/icon use is permitted).
@@ -65,7 +65,7 @@ Five clean-up areas, ordered so that the token foundation lands first (Tasks 1�
   - Coroner-paper zone (class `.coroner-paper` and its descendants) — leave all inline styles unchanged.
   - _Requirements: 2.1, 2.5_
 
-- [ ] 7. Replace inline hex in `components/modals/GhostModal.tsx`
+- [x] 7. Replace inline hex in `components/modals/GhostModal.tsx`
   - `#a8b8d8` → `text-grave-ghost` (role heading, days-silent count, follow-up draft text, follow-up heading).
   - `#7888a8` → `text-grave-subtle` (company, body copy, italic note, copy/redraft buttons).
   - `#8888a8` → `text-grave-muted` (days-silent label, error keep-button).
@@ -76,7 +76,7 @@ Five clean-up areas, ordered so that the token foundation lands first (Tasks 1�
   - `#e06060` → `text-grave-reject` (Bury button — use reject for the label, rise for the border/bg).
   - _Requirements: 2.1_
 
-- [ ] 8. Replace inline hex in `components/modals/ResurrectionModal.tsx`
+- [x] 8. Replace inline hex in `components/modals/ResurrectionModal.tsx`
   - `#c8a8ff` → `text-grave-lift` (company/role heading, Rise Again button).
   - `#7878a8` → `text-grave-dim` (intro paragraph, no-plan message, Not Yet button).
   - `#c8c8d8` → `text-grave-fog` (checklist item unchecked text).
@@ -84,7 +84,7 @@ Five clean-up areas, ordered so that the token foundation lands first (Tasks 1�
   - `#6a7a6a` for checked item text — this is a desaturated muted green; use `text-grave-muted` and let `line-through` handle the visual de-emphasis.
   - _Requirements: 2.1_
 
-- [ ] 9. Replace inline hex in `components/forms/ApplicationForm.tsx`
+- [x] 9. Replace inline hex in `components/forms/ApplicationForm.tsx`
   - `#a8a8c8` → `text-grave-label` (Cancel button).
   - `#c8a8ff` → `text-grave-lift` (Submit button).
   - `#9898b8` → `text-grave-label` (field labels).
@@ -93,12 +93,12 @@ Five clean-up areas, ordered so that the token foundation lands first (Tasks 1�
   - `#8888a8` on inactive status button → `text-grave-muted`.
   - _Requirements: 2.1_
 
-- [ ] 10. Replace inline hex in `components/ui/Toolbar.tsx` and `components/ui/DeleteButton.tsx`
+- [x] 10. Replace inline hex in `components/ui/Toolbar.tsx` and `components/ui/DeleteButton.tsx`
   - **Toolbar**: `#8888a8` → `text-grave-muted` (brand label, ghost-threshold label); `#a8a8c8` → `text-grave-label` (ghost-threshold input); `#c8a8ff` → `text-grave-lift` (primary button); `#7878a8` → `text-grave-dim` (secondary buttons).
   - **DeleteButton**: `#e08080` → `text-grave-rise` (all danger text); `#8888a8` → `text-grave-muted` (Keep button).
   - _Requirements: 2.1_
 
-- [ ] 11. Fix tombstone and ghost label sizes and tombstone widths
+- [x] 11. Fix tombstone and ghost label sizes and tombstone widths
   - In `Tombstone.tsx`, remove every `fontSize: "9px"` and `fontSize: "10px"` inline style from text elements. Keep only Tailwind `text-xs` (12 px minimum). Affected elements: role div, date-of-death div, epitaph div, cross tombstone text overlay div, ghost figure role div, ghost figure days-silent div.
   - Remove the inline `fontFamily` style from the epitaph div; add `font-body` Tailwind class instead.
   - In `TombstoneShape` for `"simple"` and `"ornate"`: change `w-24` / `w-28` on the container to `min-w-24` / `min-w-28` (allow growth). For `"obelisk"` and `"cross"`: widen to `min-w-24` from `w-20` / `w-24` and remove any fixed height that would clip text.
@@ -106,13 +106,13 @@ Five clean-up areas, ordered so that the token foundation lands first (Tasks 1�
   - For the ghost figure, replace `max-w-20` with `min-w-0 max-w-32` on the text container div so longer names get more room rather than being cut.
   - _Requirements: 3.1–3.5_
 
-- [ ] 12. Fix nested landmark roles in `GraveyardScene.tsx`
+- [x] 12. Fix nested landmark roles in `GraveyardScene.tsx`
   - Remove `role="main"` from the outermost `<div>` (the one with `role="main"` and `aria-label="Graveyard — your rejected applications"`). Keep the `aria-label` only if a suitable role exists; since we're removing the landmark, also remove the `aria-label` from that div (the `<main>` in `page.tsx` has `id="main-content"` for skip-link targeting).
   - Change `<header className="text-center pt-10 pb-4 px-4" role="banner">` to `<div className="text-center pt-10 pb-4 px-4">`. The title and subtitle are presentational within the scene.
   - Leave `role="status"` on the `StatsBar` div unchanged.
   - _Requirements: 5.1–5.4_
 
-- [ ] 13. Fix `aria-label` on tombstones and ghosts, and fix Modal focus management
+- [x] 13. Fix `aria-label` on tombstones and ghosts, and fix Modal focus management
   - **Tombstone aria-label**: add a `tombstoneAriaLabel(app)` helper function at the top of `Tombstone.tsx` that constructs the steering-format label: `"Grave: {role} at {company}, {rejected|ghosted} {formatLocalDate(dateOfDeath)}"`, appending `", ready to resurrect"` when `isReadyToResurrect(app)`. Use `app.status === "Ghosted" ? "ghosted" : "rejected"` for the verb.
   - **GhostFigure aria-label**: change to `"Ghost: {role} at {company}, silent {daysSilent} days"`. (Note: `daysSilent` is already computed inside the component.)
   - **Rise indicator**: change `aria-label="Ready to resurrect"` on the Rise div to `aria-hidden="true"`.
@@ -121,7 +121,7 @@ Five clean-up areas, ordered so that the token foundation lands first (Tasks 1�
   - **Form modals**: in the `modal.type === "new"` and `modal.type === "edit"` render blocks in `page.tsx`, pass `initialFocusSelector="input[type='text']"` to `<Modal>`.
   - _Requirements: 4.1–4.4, 6.1–6.5_
 
-- [ ] 14. Verify — lint, test, build
+- [x] 14. Verify — lint, test, build
   - Run `npm run lint` and confirm exit code 0.
   - Run `npm run test` and confirm all 37 tests pass.
   - Run `npm run build` and confirm exit code 0.
@@ -150,3 +150,20 @@ Five clean-up areas, ordered so that the token foundation lands first (Tasks 1�
   ]
 }
 ```
+
+---
+
+## Implementation notes
+
+All tasks were implemented on 2026-12-01 with Claude Code (Claude Opus 5.5), not Kiro, because the Kiro credits had run out. This spec, written earlier, was followed as written except where noted.
+
+Where the build differs from the spec, and why:
+
+- **Small text:** `grave-dim` and `grave-green` are documented as "16px or larger only", so text under 16px that the mapping sent to them uses `grave-muted` or `grave-alive` instead.
+- **Tombstone text:** on the stone itself (`grave-stone`, #2a2a3e) only `grave-fog` and `grave-label` reach 4.5:1, so all tombstone text uses those two. `spooky-ui.md` now says so.
+- **Tombstone widths (3.3, 3.4):** `min-w-*` plus `max-w-44` rather than no maximum, so long names wrap instead of making very wide stones. The cross style is now a cross above a stone plaque that holds the text, because 12px text cannot fit inside an 18px cross bar.
+- **Colours the mapping kept inline:** "† Died" in `AutopsyModal` and the "Most Common Fatal Wounds" heading used #8b4040, about 2.6:1 on their background; both now use `grave-rise`. The status badge's default Tailwind colours (`text-green-400` and so on) are now `grave-*` tokens.
+- **Modal (6.2):** the Tab trap reads the focusable elements on each key press, because fields can appear after the dialog opens (the Mark as Rejected picker, for example). `onClose` is kept in a ref so the effect can run once.
+- **Focus return (6.3):** `openModal` records the opener only when no dialog is open, so a dialog opened from inside another (autopsy → edit) returns focus to the original tombstone or button, not to a button that no longer exists.
+- **Other accessibility fixes found on the way:** form labels now wrap their inputs (they were not associated before); the resurrection checklist shows a focus ring on its hidden checkboxes; checked checklist items no longer fade below 4.5:1 through opacity; the dashboard shows a message instead of a blank page when there are no graves; the ghost modal now shows an error when a redraft fails.
+- **Verification (Requirement 7):** `npm run lint`, `npm run test` (52 tests, run in Sydney and New York time) and `npm run build` all pass.

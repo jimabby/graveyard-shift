@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Modal } from "./Modal";
 import { DeleteButton } from "@/components/ui/DeleteButton";
 import type { Application, AutopsyReport } from "@/lib/types";
@@ -13,7 +13,7 @@ interface AutopsyModalProps {
   onResurrect: () => void;
   onEdit: () => void;
   autopsyError?: string;
-  onMarkRejected?: (app: Application, date: string) => void;
+  onMarkRejected?: (app: Application, date: string, rejectionEmail?: string) => void;
   onDelete?: () => void;
 }
 
@@ -31,6 +31,8 @@ export function AutopsyModal({
   const [localError, setLocalError] = useState("");
   const [showRejectPicker, setShowRejectPicker] = useState(false);
   const [rejectDate, setRejectDate] = useState(getLocalDateString());
+  const [rejectionEmailDraft, setRejectionEmailDraft] = useState("");
+  const pickerId = useId();
 
   const isGrave =
     application.status === "Rejected" || application.status === "Ghosted";
@@ -70,25 +72,13 @@ export function AutopsyModal({
       >
         <div className="flex items-start justify-between gap-4 flex-wrap">
           <div>
-            <h3
-              className="text-xl font-spooky"
-              style={{ color: "#c8c8d8" }}
-            >
-              {application.role}
-            </h3>
-            <p
-              className="text-sm italic mt-0.5"
-              style={{ color: "#8888a8" }}
-            >
-              {application.company}
-            </p>
+            <h3 className="text-xl font-spooky text-grave-fog">{application.role}</h3>
+            <p className="text-sm italic mt-0.5 text-grave-muted">{application.company}</p>
           </div>
-          <div className="flex flex-col items-end gap-1 text-xs" style={{ color: "#8888a8" }}>
+          <div className="flex flex-col items-end gap-1 text-xs text-grave-muted">
             <span>Applied: {fmtDate(application.dateApplied)}</span>
             {application.dateOfDeath && (
-              <span style={{ color: "#8b4040" }}>
-                † Died: {fmtDate(application.dateOfDeath)}
-              </span>
+              <span className="text-grave-rise">† Died: {fmtDate(application.dateOfDeath)}</span>
             )}
             <span>Stage: {application.stage}</span>
             <StatusBadge status={application.status} />
@@ -96,12 +86,7 @@ export function AutopsyModal({
         </div>
 
         {application.notes && (
-          <p
-            className="mt-3 text-sm italic"
-            style={{ color: "#8888a8" }}
-          >
-            {application.notes}
-          </p>
+          <p className="mt-3 text-sm italic text-grave-muted">{application.notes}</p>
         )}
       </div>
 
@@ -118,18 +103,17 @@ export function AutopsyModal({
               <div className="text-4xl mb-3" aria-hidden="true">
                 🔬
               </div>
-              <p className="text-sm mb-4" style={{ color: "#7878a8" }}>
+              <p className="text-sm mb-4 text-grave-muted">
                 The coroner&apos;s table is empty. Request an autopsy to learn
                 what felled this application.
               </p>
 
               {displayedError && (
                 <div
-                  className="mb-4 p-3 rounded text-sm text-left"
+                  className="mb-4 p-3 rounded text-sm text-left text-grave-rise"
                   style={{
                     background: "rgba(139,26,26,0.15)",
                     border: "1px solid rgba(139,26,26,0.4)",
-                    color: "#e08080",
                   }}
                   role="alert"
                 >
@@ -140,11 +124,10 @@ export function AutopsyModal({
               <button
                 onClick={handleAutopsy}
                 disabled={loading}
-                className="px-6 py-3 font-spooky tracking-wide rounded transition-all duration-200 hover:scale-105 focus-visible:ring-2 focus-visible:ring-grave-glow disabled:opacity-50 disabled:cursor-not-allowed"
+                className="px-6 py-3 font-spooky tracking-wide rounded transition-all duration-200 hover:scale-105 focus-visible:ring-2 focus-visible:ring-grave-glow disabled:opacity-50 disabled:cursor-not-allowed text-grave-lift"
                 style={{
                   background: "rgba(124,92,191,0.2)",
                   border: "1px solid rgba(124,92,191,0.5)",
-                  color: "#c8a8ff",
                 }}
               >
                 {loading ? "⏳ The coroner examines…" : "☠ Request Autopsy"}
@@ -154,11 +137,10 @@ export function AutopsyModal({
 
           {application.autopsy && displayedError && (
             <div
-              className="mb-4 p-3 rounded text-sm"
+              className="mb-4 p-3 rounded text-sm text-grave-rise"
               style={{
                 background: "rgba(139,26,26,0.15)",
                 border: "1px solid rgba(139,26,26,0.4)",
-                color: "#e08080",
               }}
               role="alert"
             >
@@ -172,11 +154,8 @@ export function AutopsyModal({
               <button
                 onClick={handleAutopsy}
                 disabled={loading}
-                className="text-xs px-4 py-2 rounded opacity-60 hover:opacity-100 transition-opacity focus-visible:opacity-100"
-                style={{
-                  border: "1px solid rgba(124,92,191,0.3)",
-                  color: "#9b6dff",
-                }}
+                className="text-xs px-4 py-2 rounded opacity-60 hover:opacity-100 transition-opacity focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-grave-glow text-grave-glow"
+                style={{ border: "1px solid rgba(124,92,191,0.3)" }}
               >
                 {loading ? "⏳ Examining…" : "🔄 Re-request autopsy"}
               </button>
@@ -199,8 +178,8 @@ export function AutopsyModal({
         <div className="flex gap-2 flex-wrap">
           <button
             onClick={onEdit}
-            className="text-sm px-4 py-2 rounded transition-colors hover:bg-white/5 focus-visible:ring-2 focus-visible:ring-grave-glow"
-            style={{ border: "1px solid rgba(255,255,255,0.1)", color: "#8888a8" }}
+            className="text-sm px-4 py-2 rounded transition-colors hover:bg-white/5 focus-visible:ring-2 focus-visible:ring-grave-glow text-grave-muted"
+            style={{ border: "1px solid rgba(255,255,255,0.1)" }}
           >
             ✏ Edit
           </button>
@@ -210,8 +189,10 @@ export function AutopsyModal({
                 setShowRejectPicker((v) => !v);
                 setRejectDate(getLocalDateString());
               }}
-              className="text-sm px-4 py-2 rounded transition-colors hover:bg-white/5 focus-visible:ring-2 focus-visible:ring-grave-glow"
-              style={{ border: "1px solid rgba(139,26,26,0.4)", color: "#e08080" }}
+              aria-expanded={showRejectPicker}
+              aria-controls={pickerId}
+              className="text-sm px-4 py-2 rounded transition-colors hover:bg-white/5 focus-visible:ring-2 focus-visible:ring-grave-glow text-grave-rise"
+              style={{ border: "1px solid rgba(139,26,26,0.4)" }}
             >
               🪦 Mark as Rejected
             </button>
@@ -225,59 +206,76 @@ export function AutopsyModal({
         </div>
         <button
           onClick={onClose}
-          className="text-sm px-4 py-2 rounded transition-colors hover:bg-white/5 focus-visible:ring-2 focus-visible:ring-grave-glow"
-          style={{ border: "1px solid rgba(255,255,255,0.1)", color: "#8888a8" }}
+          className="text-sm px-4 py-2 rounded transition-colors hover:bg-white/5 focus-visible:ring-2 focus-visible:ring-grave-glow text-grave-muted"
+          style={{ border: "1px solid rgba(255,255,255,0.1)" }}
         >
           Close
         </button>
       </div>
 
-      {/* Inline rejection date picker */}
+      {/* Inline "Mark as Rejected" picker: date, then the optional email (rejection-email-intake Requirement 8) */}
       {showRejectPicker && application.status === "Active" && onMarkRejected && (
         <div
-          className="mt-3 p-3 rounded flex flex-wrap items-center gap-3"
+          id={pickerId}
+          className="mt-3 p-3 rounded space-y-3"
           style={{
             background: "rgba(139,26,26,0.1)",
             border: "1px solid rgba(139,26,26,0.3)",
           }}
         >
-          <label className="text-xs" style={{ color: "#e08080" }}>
+          <label className="flex flex-wrap items-center gap-3 text-xs text-grave-rise">
             Date rejected:
+            <input
+              type="date"
+              value={rejectDate}
+              max={getLocalDateString()}
+              onChange={(e) => setRejectDate(e.target.value)}
+              className="text-sm rounded px-2 py-1 focus-visible:ring-2 focus-visible:ring-grave-glow text-grave-fog"
+              style={{
+                background: "rgba(255,255,255,0.05)",
+                border: "1px solid rgba(139,26,26,0.4)",
+              }}
+            />
           </label>
-          <input
-            type="date"
-            value={rejectDate}
-            max={getLocalDateString()}
-            onChange={(e) => setRejectDate(e.target.value)}
-            className="text-sm rounded px-2 py-1 focus-visible:ring-2 focus-visible:ring-grave-glow"
-            style={{
-              background: "rgba(255,255,255,0.05)",
-              border: "1px solid rgba(139,26,26,0.4)",
-              color: "#c8c8d8",
-            }}
-          />
-          <button
-            onClick={() => {
-              onMarkRejected(application, rejectDate);
-              setShowRejectPicker(false);
-            }}
-            disabled={!rejectDate}
-            className="text-sm px-4 py-1.5 rounded transition-all hover:scale-105 focus-visible:ring-2 focus-visible:ring-grave-glow disabled:opacity-50 disabled:cursor-not-allowed"
-            style={{
-              background: "rgba(139,26,26,0.25)",
-              border: "1px solid rgba(139,26,26,0.5)",
-              color: "#e08080",
-            }}
-          >
-            Confirm
-          </button>
-          <button
-            onClick={() => setShowRejectPicker(false)}
-            className="text-xs px-3 py-1.5 rounded transition-colors hover:bg-white/5 focus-visible:ring-2 focus-visible:ring-grave-glow"
-            style={{ border: "1px solid rgba(255,255,255,0.1)", color: "#8888a8" }}
-          >
-            Cancel
-          </button>
+          <label className="block text-xs text-grave-rise">
+            Rejection email (optional)
+            <textarea
+              value={rejectionEmailDraft}
+              onChange={(e) => setRejectionEmailDraft(e.target.value)}
+              rows={3}
+              aria-required="false"
+              placeholder="Paste the death notice here, so the coroner can read it at the autopsy."
+              className="mt-1.5 w-full text-sm rounded px-2 py-1.5 resize-none placeholder-grave-dim focus-visible:ring-2 focus-visible:ring-grave-glow text-grave-fog"
+              style={{
+                background: "rgba(255,255,255,0.05)",
+                border: "1px solid rgba(139,26,26,0.4)",
+              }}
+            />
+          </label>
+          <div className="flex gap-3">
+            <button
+              onClick={() => {
+                onMarkRejected(application, rejectDate, rejectionEmailDraft.trim() || undefined);
+                setShowRejectPicker(false);
+                setRejectionEmailDraft("");
+              }}
+              disabled={!rejectDate}
+              className="text-sm px-4 py-1.5 rounded transition-all hover:scale-105 focus-visible:ring-2 focus-visible:ring-grave-glow disabled:opacity-50 disabled:cursor-not-allowed text-grave-rise"
+              style={{
+                background: "rgba(139,26,26,0.25)",
+                border: "1px solid rgba(139,26,26,0.5)",
+              }}
+            >
+              Confirm
+            </button>
+            <button
+              onClick={() => setShowRejectPicker(false)}
+              className="text-xs px-3 py-1.5 rounded transition-colors hover:bg-white/5 focus-visible:ring-2 focus-visible:ring-grave-glow text-grave-muted"
+              style={{ border: "1px solid rgba(255,255,255,0.1)" }}
+            >
+              Cancel
+            </button>
+          </div>
         </div>
       )}
     </Modal>
@@ -424,27 +422,20 @@ function ResurrectionPanel({
     >
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
-          <div
-            className="text-xs font-spooky"
-            style={{ color: ready ? "#c8a8ff" : "#8888a8" }}
-          >
+          <div className={`text-xs font-spooky ${ready ? "text-grave-lift" : "text-grave-muted"}`}>
             {ready ? "✦ Ready to Resurrect ✦" : "⌛ Resting in peace until…"}
           </div>
-          <div
-            className="text-xs mt-0.5"
-            style={{ color: ready ? "#9b6dff" : "#8888a8" }}
-          >
+          <div className={`text-xs mt-0.5 ${ready ? "text-grave-glow" : "text-grave-muted"}`}>
             {fmtDate(application.resurrectionDate!)}
           </div>
         </div>
         {ready && (
           <button
             onClick={onResurrect}
-            className="px-4 py-2 text-sm font-spooky rounded tracking-wide transition-all duration-200 hover:scale-105 focus-visible:ring-2 focus-visible:ring-grave-glow"
+            className="px-4 py-2 text-sm font-spooky rounded tracking-wide transition-all duration-200 hover:scale-105 focus-visible:ring-2 focus-visible:ring-grave-glow text-grave-lift"
             style={{
               background: "rgba(124,92,191,0.25)",
               border: "1px solid rgba(124,92,191,0.6)",
-              color: "#c8a8ff",
             }}
           >
             ☽ Resurrect
@@ -457,10 +448,10 @@ function ResurrectionPanel({
 
 function StatusBadge({ status }: { status: string }) {
   const styles: Record<string, string> = {
-    Active: "text-green-400",
-    Rejected: "text-red-400",
-    Ghosted: "text-blue-300",
-    Offer: "text-yellow-400",
+    Active: "text-grave-alive",
+    Rejected: "text-grave-reject",
+    Ghosted: "text-grave-ghost",
+    Offer: "text-grave-gold",
   };
   const icons: Record<string, string> = {
     Active: "🌱",

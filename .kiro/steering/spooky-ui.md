@@ -18,6 +18,20 @@ This is a Costume Contest entry: the haunted look must be polished, and every sp
 - Text on dark backgrounds: grave-fog, grave-moon, grave-ghost, grave-gold or grave-glow.
 - grave-accent, grave-blood, grave-moss and grave-stone fail WCAG AA as small text on grave-bg (grave-accent is about 3.9:1, grave-blood about 2.1:1). Use them for borders, fills and icons only.
 - IM Fell English is decorative: keep body text at least 16px.
+
+### Text tokens (added by the costume-polish spec)
+Contrast is on grave-bg (#0a0a0f).
+- grave-muted (#8888a8, 5.77:1): general secondary text, hint text, stat labels
+- grave-dim (#7878a8, 4.75:1): de-emphasised text; 16px or larger only
+- grave-subtle (#7888a8, 5.54:1): ghost-panel secondary text
+- grave-label (#9898b8, 7.07:1): form field labels, section sub-labels
+- grave-lift (#c8a8ff, 9.88:1): resurrection and primary-button text
+- grave-rise (#e08080, 7.12:1): danger and rejection actions
+- grave-reject (#e06060, 5.65:1): Rejected status text
+- grave-alive (#6acc7a, 9.90:1): Active / "Still Alive" text
+- grave-green (#4a8a5a, 4.77:1): Active section headings; 16px or larger only
+- On a tombstone (grave-stone, #2a2a3e) only grave-fog, grave-moon and grave-label reach 4.5:1. Use those for tombstone text.
+- Text on the coroner's paper (.coroner-paper, light background) keeps its own dark inline colours.
 - Fog, moon and stars stay subtle and must never cover text or buttons.
 
 ## Accessibility (never remove)

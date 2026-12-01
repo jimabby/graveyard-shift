@@ -6,14 +6,30 @@ A local-first job-hunt tracker that turns every rejection into a tombstone. Each
 
 ---
 
-![Graveyard Scene](docs/screenshot.png)
+![The graveyard with demo data: a wandering ghost, tombstones shaped by the stage each application died at, and two graves glowing because they are ready to resurrect](docs/screenshot.png)
+
+![An autopsy report from Dr. Cornelius Grimsby: cause of death, fatal wound, lessons and a three-step prevention plan](docs/autopsy.png)
+
+---
+
+## What it does
+
+- **A graveyard of rejections.** Every rejected or ghosted application becomes a tombstone. Its shape shows how far you got: a simple stone for Applied, a cross for the recruiter screen, an obelisk for the technical interview, an ornate monument for the final round.
+- **Autopsy reports.** Dr. Grimsby, a kind but darkly funny coroner, writes the cause of death, the fatal wound, and exactly three concrete steps to avoid the same fate. He only uses the facts you give him.
+- **Paste a rejection email.** Paste the email and the coroner reads the company, role, stage and date into the form for you to check. If you already have that application open, it offers to mark it as rejected instead of making a duplicate.
+- **Ghosts.** Applications with no news for 30 days (you choose) become ghosts. One click drafts a polite, plain follow-up email for the recruiter.
+- **Resurrection.** When the cooldown ends, the grave glows. Resurrecting it starts a new application with the coroner's prevention plan as a checklist.
+- **Coroner's dashboard.** Where your applications die most, the most common fatal wounds, and upcoming resurrections.
+- **Bring your own AI key.** Use the shared server key, or enter your own key for Claude, ChatGPT, Gemini or DeepSeek under ⚙ Settings. It is stored only in your browser.
+- **Your data stays yours.** Everything is stored in your browser (IndexedDB). Export and import it as JSON, or delete any record.
+- **Accessible.** Every element works by keyboard, tombstones and ghosts have descriptive screen-reader labels, text meets WCAG AA contrast, and animations switch off under reduced motion.
 
 ---
 
 ## Prerequisites
 
 - **Node.js** 20.9 or later (required by Next.js 16)
-- An **Anthropic API key** — get one at [console.anthropic.com](https://console.anthropic.com)
+- An **Anthropic API key** for the shared server key — get one at [console.anthropic.com](https://console.anthropic.com). Users can also enter their own key in the app.
 
 ---
 
@@ -35,7 +51,7 @@ cp .env.local.example .env.local
 npm run dev
 ```
 
-Then open [http://localhost:3000](http://localhost:3000).
+Then open [http://localhost:3000](http://localhost:3000) and click **🌱 Load Demo** to see a populated graveyard.
 
 ---
 
@@ -45,7 +61,7 @@ Then open [http://localhost:3000](http://localhost:3000).
 npm run test
 ```
 
-Tests use [Vitest](https://vitest.dev/) with [fast-check](https://fast-check.io/) for property-based coverage of all pure functions in `lib/`.
+Tests use [Vitest](https://vitest.dev/) with [fast-check](https://fast-check.io/) for property-based coverage of the pure functions in `lib/`. They pass in any timezone; date code is also checked with `TZ=America/New_York`.
 
 ---
 
@@ -55,6 +71,7 @@ Tests use [Vitest](https://vitest.dev/) with [fast-check](https://fast-check.io/
 2. Import the project at [vercel.com/new](https://vercel.com/new).
 3. Add `ANTHROPIC_API_KEY` as an environment variable in the Vercel project settings.
 4. Click **Deploy**. Vercel auto-detects Next.js and uses the config in `vercel.json`.
+5. Set a monthly spend limit in the Anthropic Console: a public demo URL lets anyone use the server key.
 
 Alternatively, use the Vercel CLI:
 
@@ -73,23 +90,25 @@ vercel --prod
 | Language | TypeScript 5 |
 | Styling | Tailwind CSS 3 |
 | Local DB | Dexie 4 (IndexedDB) |
-| AI | Anthropic Claude (`claude-opus-4-5`) |
+| AI | Anthropic Claude (`claude-opus-4-5`) by default; users' own keys for ChatGPT (`gpt-5`), Gemini (newest Flash) or DeepSeek (`deepseek-flash`) |
 | Testing | Vitest + fast-check |
 
 ---
 
 ## How I Built This with Kiro
 
-This project was built almost entirely using [Kiro](https://kiro.dev), Amazon's agentic IDE. Here is a precise account of how that worked, what Kiro contributed, and where another tool filled a gap.
+The first two versions were built in [Kiro](https://kiro.dev), Amazon's agentic IDE: v1 by vibe coding, v2 from a Kiro spec. The `.kiro/` folder holds every spec, steering file and hook. Two later rounds of work were done with another AI coding tool, Claude Code: one round of bug fixes, and then the three newest specs, after the Kiro credits ran out. This section says which is which.
 
-### The build in five commits
+### The build in commits
 
 ```
-3ad050c  Initial commit            (empty repo)
-569b919  feat: initial v1          (12,687 lines, 29 files — one vibe-coding session)
-2dbe892  chore: add .kiro workspace (specs + steering — 1,535 lines)
-546ed09  feat: graveyard-shift v2  (spec-driven; 1,548 lines changed across 17 files)
-c6ae77c  fix: bugs caught post-v2  (bug-fix with another AI assistant — see below)
+3ad050c  Initial commit                      (empty repo)
+569b919  feat: initial v1                    (12,687 lines, 29 files — one Kiro vibe-coding session)
+546ed09  feat: graveyard-shift v2            (Kiro, spec-driven; 1,548 lines changed across 17 files)
+2dbe892  chore: add .kiro workspace          (the v2 spec and five steering files)
+c6ae77c  fix: bugs found after v2            (Claude Code — see below)
+e5b3bf9  chore: update .kiro and README      (three new specs, two new steering files, two hooks, SDK upgrade)
+latest   feat: build the three new specs     (Claude Code, following the Kiro specs — see below)
 ```
 
 ### Session 1 — vibe-coding the full v1
@@ -97,28 +116,19 @@ c6ae77c  fix: bugs caught post-v2  (bug-fix with another AI assistant — see be
 Commit `569b919` added 29 files and 12,687 lines in a single Kiro chat session, starting from an empty repo. The session covered:
 
 - Full graveyard UI: animated fog layers, stars, moon, four tombstone shapes keyed to stage of death (`simple` / `cross` / `obelisk` / `ornate`), wandering ghost SVGs
-- Two Claude API routes (`/api/autopsy`, `/api/follow-up`) using tool use with a strict JSON schema
+- Two Claude API routes: `/api/autopsy` (tool use with a JSON schema) and `/api/follow-up` (plain text)
 - IndexedDB persistence via Dexie, with no server-side state
 - Resurrection system with cooldown months and a prevention plan checklist
 - Coroner's Dashboard aggregating deaths by stage, fatal wounds, and upcoming resurrections
 - Export / import of the full dataset as JSON
 - 11 property-based tests covering status transitions, `isGrave`, `computeResurrectionDate`, `clampEpitaph`, and `isGhost`
-- WCAG AA contrast, keyboard navigation, focus traps in modals, and `prefers-reduced-motion`
+- Keyboard navigation, focus traps in modals, and `prefers-reduced-motion`. (Contrast was not yet right: v1 had 19 invalid colour values and several greys below 4.5:1, fixed later.)
 
 This was genuine vibe-coding — no prior spec, just describing the concept and iterating. The agent generated the entire component tree, the Tailwind theme (`grave-bg`, `grave-fog`, `grave-glow`, etc.), the coroner persona prompt, and the Dexie schema in one pass.
 
-### Session 2 — adding the .kiro workspace
+### Session 2 — spec-driven v2
 
-After v1 was working, the `.kiro/` directory was added in commit `2dbe892`. This introduced:
-
-- Six steering files (described below)
-- The `graveyard-shift-v2` spec with full requirements, design, and tasks documents
-
-The steering files were written by hand and then kept up to date as Kiro made changes. Three more specs were written in later Kiro sessions but not yet implemented: `rejection-email-intake`, `bring-your-own-key`, and `costume-polish`.
-
-### Session 3 — spec-driven v2
-
-Commit `546ed09` implemented the `graveyard-shift-v2` spec. The spec drove everything; Kiro read the tasks document and executed them wave by wave.
+Commit `546ed09` implemented the `graveyard-shift-v2` spec, and `2dbe892` committed the `.kiro/` workspace a minute later: the spec plus five steering files (`product`, `structure`, `tech`, `coroner-voice`, `spooky-ui`). The spec drove everything; Kiro read the tasks document and executed them wave by wave.
 
 **The spec structure:**
 
@@ -127,8 +137,11 @@ Commit `546ed09` implemented the `graveyard-shift-v2` spec. The spec drove every
 > **Requirement 4: Pure Status-Action Functions in lib/**
 > THE `lib/` module SHALL export a `buildMarkRejectedPatch` function that accepts an Application and a rejection date string and returns a `Partial<Application>` patch with `status`, `dateOfDeath`, `stageOfDeath`, and `resurrectionDate` populated.
 
-`design.md` translated requirements into concrete architecture decisions — which file each change landed in, what function signatures looked like, and why. For the date-safety work it specified:
-> *Use `toLocaleDateString('en-CA')` rather than `toISOString().split('T')[0]`. The ISO form returns UTC midnight, which displays one day early for anyone west of Greenwich.*
+`design.md` translated requirements into concrete architecture decisions — which file each change landed in, what function signatures looked like, and why. For the date-safety work it specified that:
+
+> every code path that derives "today" or a date of death uses `toLocaleDateString('en-CA')` rather than `toISOString().split('T')[0]`.
+
+That fixed how dates were *created*. It did not cover how stored dates were *displayed*, which still showed a day early in the Americas until the bug-fix round below.
 
 `tasks.md` broke the work into 14 sequenced tasks (and 15 sub-tasks) with a dependency graph. Each task listed the requirements it satisfied:
 
@@ -141,13 +154,12 @@ Commit `546ed09` implemented the `graveyard-shift-v2` spec. The spec drove every
 
 **What Kiro implemented in v2:**
 
-- `getLocalDateString()`, `parseLocalDate()`, `formatLocalDate()` — timezone-safe date layer
+- `getLocalDateString()`, and local-date versions of `computeResurrectionDate` and `isReadyToResurrect`
 - Five Status-Action pure functions (`buildNewApplication`, `buildMarkRejectedPatch`, `buildBuryGhostPatch`, `buildMarkAlivePatch`, `buildResurrectedApplication`) — each guarded by `isValidTransition`
 - `lib/autopsy.ts` — extracted `AUTOPSY_SCHEMA` and added `validateAutopsyReport`, a pure type guard that returns false (never throws) on any malformed Claude output
 - `computeDashboardStats`, `exportData`, `importData` — extracted from inline component logic into tested pure functions
 - `ApplicationForm` gained a "Rejected" status option with a date picker that only appears when needed
 - `AutopsyModal` gained a one-step "Mark as Rejected" inline picker for Active applications
-- Upgraded `@anthropic-ai/sdk` from `0.37.0` to `1.15.0`
 
 **15 property-based tests, each tied to a correctness property:**
 
@@ -157,7 +169,7 @@ The spec defined Properties 1–15 explicitly, each with a named invariant and r
 - **Property 12** (*isReadyToResurrect iff resurrectionDate ≤ today*): uses `isoDateArb` to generate arbitrary YYYY-MM-DD strings and checks the string comparison against `getLocalDateString()`.
 - **Property 15** (*exportData / importData round-trip*): `importData(exportData(apps))` deeply equals `apps` for any array of applications.
 
-The tests live in `__tests__/properties.test.ts` and all 37 pass.
+The tests live in `__tests__/properties.test.ts`. With the later additions there are 52, and all pass.
 
 ### Steering files — what each one controls
 
@@ -166,43 +178,43 @@ Kiro reads steering files automatically on every task. Each file is scoped:
 | File | Scope | What it enforces |
 |---|---|---|
 | `steering/product.md` | Always injected | Core concepts: status flow, autopsy, ghost threshold, resurrection, tombstone styles. Prevents the agent from inventing new features or changing the data model. |
-| `steering/structure.md` | Always injected | File layout and conventions: state lives in `page.tsx`, domain logic in `lib/types.ts`, DB access through `lib/db.ts`, thin API routes. Lists every file in the project. |
+| `steering/structure.md` | Always injected | File layout and conventions: state lives in `page.tsx`, domain logic in `lib/types.ts`, DB access through `lib/db.ts`, AI calls through `callAi`. Lists every file in the project. |
 | `steering/tech.md` | Always injected | Stack choices, Tailwind token names, common commands, Node 20.9+ requirement. |
 | `steering/coroner-voice.md` | Auto-injected on AI routes and UI copy | Dr. Cornelius Grimsby's rules: kind first, funny second; never invent facts; epitaphs ≤ 60 chars; every error message says what went wrong and what to do next. |
-| `steering/spooky-ui.md` | File-matched to `components/**/*.tsx` and `app/**/*.tsx` | Only `grave-*` colours and `font-spooky` / `font-body` / `font-mono`; lists which tokens fail WCAG AA as small text; every tombstone and ghost must have a keyboard-accessible aria-label; animations off under `prefers-reduced-motion`. |
+| `steering/spooky-ui.md` | File-matched to `components/**/*.tsx` and `app/**/*.tsx` | Only `grave-*` colours and `font-spooky` / `font-body` / `font-mono`; the contrast of every text token; every tombstone and ghost must have a keyboard-accessible aria-label; animations off under `prefers-reduced-motion`. |
 | `steering/dates.md` | Always injected | Store calendar days as `YYYY-MM-DD`; display with `formatLocalDate`; parse with `parseLocalDate`; never `new Date("YYYY-MM-DD")` (UTC midnight, day-early bug); never `toISOString()` for a calendar day. |
-| `steering/api-routes.md` | Always injected | Cap every user field with `capText`; check for a missing key with `missingKeyResponse`; return errors through `coronerErrorResponse`. All from `lib/apiHelpers.ts`. |
+| `steering/api-routes.md` | Always injected | Resolve the user's or server's key with `resolveApiKey`; cap every user field with `capText`; call models only through `callAi`; return errors through `coronerErrorResponse`. |
+
+`dates.md` and `api-routes.md` were added in `e5b3bf9`, after the bug-fix round, to write its lessons back into Kiro so future sessions follow the same rules.
 
 ### Hooks — automated checks on save
 
-Two hooks run in the background during development:
+Two hooks are defined in `.kiro/hooks/`:
 
-**`spooky-ui-lint.json`** fires an agent on every `.tsx` save in `components/` or `app/`. The agent reads the saved file against `spooky-ui.md` and reports violations in four categories: inline hex colours, text below minimum size, missing aria-labels on tombstones and ghosts, and animations not guarded by `prefers-reduced-motion`. It lists problems without touching files. During the costume-polish spec session this hook flagged a `fontSize: "9px"` override on the epitaph div that the hex-replacement pass had missed.
+**`spooky-ui-lint.json`** fires an agent on every `.tsx` save in `components/` or `app/`. The agent reads the saved file against `spooky-ui.md` and reports violations in four categories: inline hex colours, text below minimum size, missing aria-labels on tombstones and ghosts, and animations not guarded by `prefers-reduced-motion`. It lists problems without touching files.
 
-**`test-on-save.json`** runs `npm run test` whenever a file in `lib/` or `__tests__/` is saved. It surfaces the failing property name and fast-check counterexample directly in the chat. During the v2 session this caught a momentary regression in `buildBuryGhostPatch` — the patch had `status: "Active"` from a copy error — before the task was marked done.
+**`test-on-save.json`** runs `npm run test` whenever a file in `lib/` or `__tests__/` is saved, so a failing property and its fast-check counterexample show up straight away.
 
-### The other AI assistant: one round of bug fixes
+The hooks were added late (`e5b3bf9`), after most of the code existed, so there is no record of them catching anything yet. The problems the UI hook looks for (invalid colours, 9px text, unlabelled tombstones) are exactly what the `costume-polish` spec then fixed.
 
-Commit `c6ae77c` is co-authored by **Claude Opus 5.5** (not Kiro). After v2 was merged, a focused bug-fix session was done in a separate AI coding tool to address issues found during manual testing:
+### Another AI assistant, part 1: a round of bug fixes
 
-- **Timezone display bug** — stored dates showed one day early in UTC-negative timezones (Americas). Root cause: `new Date("2026-11-03")` parses as UTC midnight. Fixed by introducing `parseLocalDate` (splits the string into year/month/day and constructs a local `Date`) and `formatLocalDate` (uses the local components for display), and replacing the remaining `toISOString().split('T')[0]` calls with `getLocalDateString()`.
-- **Invalid hex colours** — 19 hex literals had seven digits (e.g. `#9b6dff88` used directly as a CSS colour, which some browsers reject). Replaced with valid `rgba()` equivalents.
-- **Delete action missing** — the autopsy and ghost modals had no way to permanently remove an application. Added `DeleteButton.tsx`, a two-step confirm component, wired through both modals and `page.tsx`.
-- **Import record validation** — the JSON import skipped structural checks; a corrupted export could add malformed records. Rewrote `importData` to validate each record field by field (date format, enum membership, required strings) and skip damaged ones with a count in the confirmation dialog.
-- **API error handling** — added `lib/apiHelpers.ts` with `coronerErrorResponse` (maps SDK error classes to in-character messages), `missingKeyResponse`, and `capText`; updated both routes to use them.
-- **Test suite refresh** — removed two tests that had reimplemented production logic inline, replaced them with tests of the real `exportData`/`importData` functions; added `parseLocalDate`/`formatLocalDate` and `daysSince` properties. All 37 tests now pass in Sydney, New York, Los Angeles, and UTC.
+Commit `c6ae77c` was made with **Claude Code** (Claude Opus 5.5), not Kiro, after a review of v2:
 
-The steering files and spec tasks written in Kiro directly informed what that session fixed: the `dates.md` rule about `new Date("YYYY-MM-DD")` already named the bug before it was found; the `api-routes.md` rule about `coronerErrorResponse` told the other tool exactly where the helper should live.
+- **Timezone display bug** — stored dates showed one day early in the Americas. Root cause: `new Date("2026-11-03")` parses as UTC midnight. Fixed by adding `parseLocalDate` and `formatLocalDate`, and replacing the remaining `toISOString().split('T')[0]` calls with `getLocalDateString()`.
+- **Invalid colours** — 19 colour values had seven hex digits (e.g. `#6868888`), which browsers ignore, so that text took whatever colour surrounded it. Replaced with existing colours that reach 4.5:1 contrast.
+- **No way to delete** — added `DeleteButton.tsx`, a two-step confirmation, to the autopsy and ghost dialogs.
+- **Unchecked imports** — `importData` now checks every record field by field and skips damaged ones, with a count in the confirmation dialog.
+- **API errors** — added `lib/apiHelpers.ts`: every input is capped, and missing keys, wrong keys, rate limits and outages get in-character messages instead of raw API text.
+- **Tests** — removed three tests that had copied production logic instead of calling it, pointed the input-cap property at the real function, and added date, import and `daysSince` properties. All 37 tests at that point passed in Sydney, New York, Los Angeles and UTC.
 
-### Specs written but not yet implemented
+### Another AI assistant, part 2: building the three new specs
 
-Three specs were written in Kiro sessions during this hackathon period but are not yet built:
+Three specs were written in Kiro: `rejection-email-intake`, `bring-your-own-key` and `costume-polish`, each with requirements, design and tasks. When the Kiro credits ran out before they were built, **Claude Code** implemented them by following the specs task by task. Every task in their `tasks.md` is ticked, and each file ends with **Implementation notes** listing where the build differs from the spec and why. For example, the spec's `deepseek-chat` and `gpt-4o` were replaced because DeepSeek has switched `deepseek-chat` off and OpenAI switches `gpt-4o` off during judging.
 
-- **`rejection-email-intake`** — paste a rejection email; Claude extracts company, role, stage, and date; the form pre-fills; duplicate Active applications are detected and offered a one-step mark-as-rejected.
-- **`bring-your-own-key`** — choose a provider (Anthropic, ChatGPT, Gemini, DeepSeek) and store your own API key in IndexedDB; a provider-agnostic `callAi` adapter in `lib/aiProvider.ts` routes all three routes through one interface.
-- **`costume-polish`** — replace all remaining inline hex colours with `grave-*` Tailwind tokens; fix tombstone label sizes (currently 9–10 px); correct nested ARIA landmark roles; fix modal focus management.
-
-Each spec follows the same requirements → design → tasks structure used for v2.
+- **`rejection-email-intake`** — paste a rejection email; the coroner extracts company, role, stage and date; the form is prefilled for you to check; a matching Active application is offered a one-step mark-as-rejected.
+- **`bring-your-own-key`** — choose Anthropic, ChatGPT, Gemini or DeepSeek and store your own key in IndexedDB; one adapter, `callAi` in `lib/aiProvider.ts`, serves all three routes.
+- **`costume-polish`** — inline hex colours replaced with `grave-*` tokens (nine new text tokens with their contrast documented), tombstone text raised from 9–10px to 12px, screen-reader labels in the steering format, nested landmarks removed, and dialog focus fixed.
 
 ---
 

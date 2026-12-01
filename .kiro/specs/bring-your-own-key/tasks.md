@@ -10,23 +10,23 @@ Tasks are ordered: pure lib functions first, then schema migration, then route c
 
 ## Tasks
 
-- [ ] 1. Add `AiProvider` and new fields to `AppSettings` in `lib/types.ts`
+- [x] 1. Add `AiProvider` and new fields to `AppSettings` in `lib/types.ts`
   - Export `AiProvider = "anthropic" | "openai" | "gemini" | "deepseek"` as a string union.
   - Add `aiProvider?: AiProvider` and `userApiKey?: string` to the `AppSettings` interface. Both are optional.
   - Leave `DEFAULT_SETTINGS` unchanged (the new fields remain `undefined` by default).
   - _Requirements: 1.1, 1.2, 1.3_
 
-- [ ] 2. Bump Dexie to version 2 in `lib/db.ts`
+- [x] 2. Bump Dexie to version 2 in `lib/db.ts`
   - Add `.version(2).stores({ applications: "++id, company, role, status, dateApplied, lastUpdated", settings: "++id" })` after the existing version 1 declaration.
   - No `.upgrade()` callback is needed — the new `AppSettings` fields are optional and Dexie writes them on first use.
   - _Requirements: 1.4_
 
-- [ ] 3. Add `openai` to `package.json`
+- [x] 3. Add `openai` to `package.json`
   - Run `npm install openai` to add it as a production dependency at the latest `^4.x` release.
   - Confirm it appears in `dependencies` in `package.json`.
   - _Requirements: 9.1_
 
-- [ ] 4. Create `lib/aiProvider.ts`
+- [x] 4. Create `lib/aiProvider.ts`
   - Export `AiAdapterRequest`, `AiAdapterResponse`, `AiProvider` (re-export from `./types`), `DEFAULT_MODEL`, `resolveApiKey`, `selectProvider`, and `callAi`.
   - **`resolveApiKey(userKey, serverKey)`**: return userKey if non-empty, serverKey if non-empty, else `null`. Pure, no I/O.
   - **`selectProvider(bodyProvider, hasUserKey)`**: return `bodyProvider` cast to `AiProvider` only when `hasUserKey` is true and `bodyProvider` is in `["anthropic","openai","gemini","deepseek"]`; otherwise return `"anthropic"`. Pure, no I/O.
@@ -36,13 +36,13 @@ Tasks are ordered: pure lib functions first, then schema migration, then route c
   - Import `@anthropic-ai/sdk` and `openai` only in this file.
   - _Requirements: 3.1–3.10, 5.1–5.5, 8.1–8.4, 9.2, 9.3_
 
-- [ ] 5. Update `coronerErrorResponse` in `lib/apiHelpers.ts`
+- [x] 5. Update `coronerErrorResponse` in `lib/apiHelpers.ts`
   - After the existing Anthropic SDK error checks, add a branch for plain `Error` instances: return `NextResponse.json({ error: err.message }, { status: 500 })`.
   - Keep the existing Anthropic SDK checks before the new branch (they guard any path that still uses the SDK directly, if any).
   - The fallback generic message remains for non-Error unknowns.
   - _Requirements: 8.4, 8.5_
 
-- [ ] 6. Refactor `app/api/autopsy/route.ts` to use `callAi`
+- [x] 6. Refactor `app/api/autopsy/route.ts` to use `callAi`
   - Remove the top-level `const client = new Anthropic(…)`.
   - Remove the `import Anthropic from "@anthropic-ai/sdk"` import.
   - Import `callAi`, `resolveApiKey`, `selectProvider`, `DEFAULT_MODEL` from `@/lib/aiProvider`.
@@ -53,19 +53,19 @@ Tasks are ordered: pure lib functions first, then schema migration, then route c
   - Read `body.provider` and `body.userApiKey` from the parsed request body.
   - _Requirements: 4.3, 4.4, 6.1, 6.4, 6.5, 7.1_
 
-- [ ] 7. Refactor `app/api/follow-up/route.ts` to use `callAi`
+- [x] 7. Refactor `app/api/follow-up/route.ts` to use `callAi`
   - Apply the same substitution as Task 6 but without tool use (`tool` field absent in `AiAdapterRequest`).
   - Use `response.type === "text"` and `response.text` to get the draft string.
   - Read `body.provider` and `body.userApiKey` from the parsed request body.
   - _Requirements: 4.3, 4.4, 6.2_
 
-- [ ] 8. Update the three AI fetch calls in `app/page.tsx`
+- [x] 8. Update the three AI fetch calls in `app/page.tsx`
   - In `handleRequestAutopsy`: add `provider: settings.aiProvider, userApiKey: settings.userApiKey` to the fetch body. Omit `userApiKey` when it is falsy.
   - In `handleDraftFollowUp`: same addition.
   - In the parse-rejection handler (once rejection-email-intake is implemented): same pattern. Add a note in the code that this handler must follow the same convention.
   - _Requirements: 4.1, 4.2_
 
-- [ ] 9. Add "⚙ Settings" panel to `components/ui/Toolbar.tsx`
+- [x] 9. Add "⚙ Settings" panel to `components/ui/Toolbar.tsx`
   - Add local state: `settingsOpen` (boolean), `draftProvider` (mirrors `settings.aiProvider ?? "anthropic"`), `draftKey` (string, default `""`), `showKey` (boolean, default false).
   - Add `onUpdateSettings` to `ToolbarProps` (it already exists via the existing interface; verify it is present and typed as `(patch: Partial<AppSettings>) => void`).
   - Add "⚙ Settings" `ToolbarButton` that toggles `settingsOpen`.
@@ -80,7 +80,7 @@ Tasks are ordered: pure lib functions first, then schema migration, then route c
   - All inputs and buttons: `focus-visible:ring-2 focus-visible:ring-grave-glow`.
   - _Requirements: 2.1–2.9_
 
-- [ ] 10. Add property-based tests to `__tests__/properties.test.ts`
+- [x] 10. Add property-based tests to `__tests__/properties.test.ts`
   - Import `resolveApiKey` and `selectProvider` from `@/lib/aiProvider`.
   - **Property — resolveApiKey returns user key when non-empty**: `fc.string({ minLength: 1 })` for user key, `fc.option(fc.string())` for server key. Assert returns the user key.
   - **Property — resolveApiKey returns server key when user key absent/empty**: user key is `undefined` or `""` (use `fc.constantFrom(undefined, "")`), server key is `fc.string({ minLength: 1 })`. Assert returns the server key.
@@ -116,3 +116,21 @@ Tasks are ordered: pure lib functions first, then schema migration, then route c
   ]
 }
 ```
+
+---
+
+## Implementation notes
+
+All tasks were implemented on 2026-12-01 with Claude Code (Claude Opus 5.5), not Kiro, because the Kiro credits had run out. This spec, written earlier, was followed as written except where noted.
+
+Where the build differs from the spec, and why:
+
+- **Models (6.4):** `DEFAULT_MODEL` uses `gpt-5`, `gemini-2.5-flash` and `deepseek-flash` instead of `gpt-4o`, `gemini-2.0-flash` and `deepseek-chat`. DeepSeek switched `deepseek-chat` off on 24 July 2026, and OpenAI switches `gpt-4o` off on 14 January 2027, during the judging period. For Gemini, the newest stable Flash model the key can use is looked up on each call (Google retires model names quickly); `gemini-2.5-flash` is the fallback.
+- **Per-provider parameters:** `gpt-5` takes `max_completion_tokens` (not `max_tokens`) and `reasoning_effort: "low"`; DeepSeek gets `thinking: { type: "disabled" }` and at most 8,192 tokens; Gemini gets at least 8,192 tokens because it thinks before answering. These are in the pure, tested `buildOpenAiCompatibleParams`.
+- **`openai` version (9.1):** `^7.66.0` instead of `^4.x`. It is the current release and the one the author's other app runs; the Chat Completions calls used here are the same.
+- **Errors (8.1–8.5):** `callAi` throws `CoronerError`, an `Error` subclass that also carries the HTTP status: 401 for a refused key, 429 for a rate limit, 503 for a provider outage. The messages are exactly the ones in Requirement 8. Google answers a bad key with 400 "API key not valid", which is mapped to the key message too.
+- **`coronerErrorResponse` (task 5):** it no longer checks Anthropic SDK error classes, because Requirement 9.3 allows the SDK only in `lib/aiProvider.ts` and `callAi` already converts every SDK error. It logs only the error name and message, never the request.
+- **`missingKeyResponse` (6.6):** now always returns the response (routes call it only when `resolveApiKey` returns null), and its message also points to ⚙ Settings.
+- **Settings panel:** the panel's draft state lives in a child component that mounts each time the panel opens, so it starts from the saved settings even though they load asynchronously.
+- **Tests:** the six properties in Requirement 10, plus properties for `buildOpenAiCompatibleParams` and an example test for the Gemini model choice.
+- **Not verified with real keys:** each provider was called through `/api/parse-rejection` with a fake key, and each returned the in-character "credentials were refused" message (HTTP 401). That confirms the endpoints, SDK wiring and error mapping for all four providers, but not the model names or tool settings, which providers check after the key. Run one real request per provider before relying on it.

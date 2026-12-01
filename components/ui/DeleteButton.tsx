@@ -15,15 +15,15 @@ export function DeleteButton({
 
   const buttonCls =
     "text-sm px-4 py-2 rounded transition-colors hover:bg-white/5 focus-visible:ring-2 focus-visible:ring-grave-glow";
-  const dangerStyle = { border: "1px solid rgba(139,26,26,0.4)", color: "#e08080" };
+  const dangerBorder = { border: "1px solid rgba(139,26,26,0.4)" };
 
   if (!confirming) {
     return (
       <button
         type="button"
         onClick={() => setConfirming(true)}
-        className={buttonCls}
-        style={dangerStyle}
+        className={`${buttonCls} text-grave-rise`}
+        style={dangerBorder}
         aria-label={`Delete ${label}`}
       >
         🗑 Delete
@@ -33,14 +33,12 @@ export function DeleteButton({
 
   return (
     <span className="flex items-center gap-2" role="group" aria-label="Confirm delete">
-      <span className="text-xs" style={{ color: "#e08080" }}>
-        Erase it from the records forever?
-      </span>
+      <span className="text-xs text-grave-rise">Erase it from the records forever?</span>
       <button
         type="button"
         onClick={onDelete}
-        className={buttonCls}
-        style={{ ...dangerStyle, background: "rgba(139,26,26,0.25)" }}
+        className={`${buttonCls} text-grave-rise`}
+        style={{ ...dangerBorder, background: "rgba(139,26,26,0.25)" }}
         autoFocus
       >
         Yes, delete
@@ -48,8 +46,8 @@ export function DeleteButton({
       <button
         type="button"
         onClick={() => setConfirming(false)}
-        className={buttonCls}
-        style={{ border: "1px solid rgba(255,255,255,0.1)", color: "#8888a8" }}
+        className={`${buttonCls} text-grave-muted`}
+        style={{ border: "1px solid rgba(255,255,255,0.1)" }}
       >
         Keep
       </button>

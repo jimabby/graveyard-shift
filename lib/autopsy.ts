@@ -84,3 +84,56 @@ export function validateAutopsyReport(value: unknown): value is AutopsyReport {
 
   return true;
 }
+
+// ─── Rejection email intake (rejection-email-intake spec) ─────────────────────
+
+import type { ParsedRejection } from "./types";
+
+/** Tool schema for POST /api/parse-rejection. Every field is required; "" means not stated. */
+export const PARSE_REJECTION_SCHEMA = {
+  type: "object" as const,
+  properties: {
+    company: {
+      type: "string",
+      description: "Hiring company name, exactly as stated in the email. Empty string if not found.",
+    },
+    role: {
+      type: "string",
+      description: "Job title, exactly as stated. Empty string if not found.",
+    },
+    stageReached: {
+      type: "string",
+      description:
+        "One of: Applied, Recruiter screen, Technical interview, Final round. Empty string if the email doesn't make the stage clear.",
+    },
+    rejectionDate: {
+      type: "string",
+      description: "Date the rejection was sent, as YYYY-MM-DD. Empty string if the email doesn't show a full date.",
+    },
+    confidence: {
+      type: "string",
+      enum: ["high", "medium", "low"],
+      description: "Overall confidence in the extraction.",
+    },
+  },
+  required: ["company", "role", "stageReached", "rejectionDate", "confidence"],
+};
+
+const CONFIDENCE = ["high", "medium", "low"];
+
+/**
+ * Pure type guard for ParsedRejection. Never throws.
+ * Fields other than confidence may be empty: the email may not say.
+ */
+export function validateParsedRejection(value: unknown): value is ParsedRejection {
+  if (value === null || typeof value !== "object") return false;
+  const v = value as Record<string, unknown>;
+  return (
+    typeof v.company === "string" &&
+    typeof v.role === "string" &&
+    typeof v.stageReached === "string" &&
+    typeof v.rejectionDate === "string" &&
+    typeof v.confidence === "string" &&
+    CONFIDENCE.includes(v.confidence)
+  );
+}

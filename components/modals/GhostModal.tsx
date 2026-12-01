@@ -50,27 +50,30 @@ export function GhostModal({
         <div className="text-5xl mb-3 animate-ghost-float" aria-hidden="true">
           👻
         </div>
-        <h3
-          className="text-lg font-spooky mb-1"
-          style={{ color: "#a8b8d8" }}
-        >
-          {application.role}
-        </h3>
-        <p className="text-sm mb-1" style={{ color: "#7888a8" }}>
-          {application.company}
+        <h3 className="text-lg font-spooky mb-1 text-grave-ghost">{application.role}</h3>
+        <p className="text-sm mb-1 text-grave-subtle">{application.company}</p>
+        <p className="text-sm text-grave-muted">
+          Silent for <span className="text-grave-ghost">{daysSilent} days</span>
         </p>
-        <p className="text-sm" style={{ color: "#8888a8" }}>
-          Silent for{" "}
-          <span style={{ color: "#a8b8d8" }}>{daysSilent} days</span>
-        </p>
-        <p
-          className="text-xs mt-2 italic max-w-xs mx-auto"
-          style={{ color: "#7888a8" }}
-        >
+        <p className="text-xs mt-2 italic max-w-xs mx-auto text-grave-subtle">
           This application has not been updated in a while. It wanders the
           graveyard, neither alive nor dead.
         </p>
       </div>
+
+      {/* Shown for a first draft and a failed redraft alike */}
+      {error && (
+        <div
+          className="mt-5 p-3 rounded text-xs text-grave-rise"
+          style={{
+            background: "rgba(139,26,26,0.15)",
+            border: "1px solid rgba(139,26,26,0.4)",
+          }}
+          role="alert"
+        >
+          {error}
+        </div>
+      )}
 
       {/* Follow-up draft */}
       {application.ghostFollowUpDraft ? (
@@ -81,15 +84,12 @@ export function GhostModal({
             border: "1px solid rgba(168,184,216,0.2)",
           }}
         >
-          <h4
-            className="text-xs font-spooky tracking-wide mb-2"
-            style={{ color: "#8898b8" }}
-          >
+          <h4 className="text-xs font-spooky tracking-wide mb-2 text-grave-muted">
             ✉ Drafted Follow-up
           </h4>
           <pre
-            className="text-xs whitespace-pre-wrap leading-relaxed"
-            style={{ color: "#a8b8c8", fontFamily: "inherit" }}
+            className="text-xs whitespace-pre-wrap leading-relaxed text-grave-ghost"
+            style={{ fontFamily: "inherit" }}
           >
             {application.ghostFollowUpDraft}
           </pre>
@@ -102,11 +102,8 @@ export function GhostModal({
                   .catch(() => setCopyState("failed"))
                   .finally(() => setTimeout(() => setCopyState("idle"), 2500));
               }}
-              className="text-xs px-3 py-1.5 rounded transition-colors hover:bg-white/5 focus-visible:ring-2 focus-visible:ring-grave-glow"
-              style={{
-                border: "1px solid rgba(168,184,216,0.3)",
-                color: "#8898b8",
-              }}
+              className="text-xs px-3 py-1.5 rounded transition-colors hover:bg-white/5 focus-visible:ring-2 focus-visible:ring-grave-glow text-grave-muted"
+              style={{ border: "1px solid rgba(168,184,216,0.3)" }}
             >
               <span aria-live="polite">
                 {copyState === "copied"
@@ -119,39 +116,22 @@ export function GhostModal({
             <button
               onClick={handleDraft}
               disabled={loading}
-              className="text-xs px-3 py-1.5 rounded transition-colors hover:bg-white/5 focus-visible:ring-2 focus-visible:ring-grave-glow"
-              style={{
-                border: "1px solid rgba(168,184,216,0.3)",
-                color: "#8898b8",
-              }}
+              className="text-xs px-3 py-1.5 rounded transition-colors hover:bg-white/5 focus-visible:ring-2 focus-visible:ring-grave-glow disabled:opacity-50 text-grave-muted"
+              style={{ border: "1px solid rgba(168,184,216,0.3)" }}
             >
-              🔄 Redraft
+              {loading ? "✍ Redrafting…" : "🔄 Redraft"}
             </button>
           </div>
         </div>
       ) : (
         <div className="mt-5 text-center">
-          {error && (
-            <div
-              className="mb-3 p-3 rounded text-xs"
-              style={{
-                background: "rgba(139,26,26,0.15)",
-                border: "1px solid rgba(139,26,26,0.4)",
-                color: "#e08080",
-              }}
-              role="alert"
-            >
-              {error}
-            </div>
-          )}
           <button
             onClick={handleDraft}
             disabled={loading}
-            className="px-5 py-2.5 text-sm font-spooky rounded transition-all duration-200 hover:scale-105 focus-visible:scale-105 disabled:opacity-50"
+            className="px-5 py-2.5 text-sm font-spooky rounded transition-all duration-200 hover:scale-105 focus-visible:scale-105 focus-visible:ring-2 focus-visible:ring-grave-glow disabled:opacity-50 text-grave-ghost"
             style={{
               background: "rgba(168,184,216,0.1)",
               border: "1px solid rgba(168,184,216,0.3)",
-              color: "#a8b8d8",
             }}
           >
             {loading ? "✍ Drafting…" : "✉ Draft Follow-up Email"}
@@ -166,22 +146,20 @@ export function GhostModal({
       >
         <button
           onClick={onMarkAlive}
-          className="flex-1 py-2.5 text-sm font-spooky rounded transition-all duration-150 hover:scale-105 focus-visible:scale-105"
+          className="flex-1 py-2.5 text-sm font-spooky rounded transition-all duration-150 hover:scale-105 focus-visible:scale-105 focus-visible:ring-2 focus-visible:ring-grave-glow text-grave-alive"
           style={{
             background: "rgba(74,138,90,0.15)",
             border: "1px solid rgba(74,138,90,0.4)",
-            color: "#6acc7a",
           }}
         >
           💚 Still Alive — Reset timer
         </button>
         <button
           onClick={onBury}
-          className="flex-1 py-2.5 text-sm font-spooky rounded transition-all duration-150 hover:scale-105 focus-visible:scale-105"
+          className="flex-1 py-2.5 text-sm font-spooky rounded transition-all duration-150 hover:scale-105 focus-visible:scale-105 focus-visible:ring-2 focus-visible:ring-grave-glow text-grave-reject"
           style={{
             background: "rgba(139,26,26,0.15)",
             border: "1px solid rgba(139,26,26,0.4)",
-            color: "#e06060",
           }}
         >
           🪦 Bury It

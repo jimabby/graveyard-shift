@@ -11,6 +11,12 @@ class GraveyardDB extends Dexie {
       applications: "++id, company, role, status, dateApplied, lastUpdated",
       settings: "++id",
     });
+    // v2: settings gain optional aiProvider / userApiKey (bring-your-own-key).
+    // No new indexes, so existing rows need no upgrade step.
+    this.version(2).stores({
+      applications: "++id, company, role, status, dateApplied, lastUpdated",
+      settings: "++id",
+    });
   }
 }
 

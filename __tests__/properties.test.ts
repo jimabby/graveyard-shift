@@ -838,3 +838,300 @@ describe("importData — checks every record", () => {
     );
   });
 });
+
+// â”€â”€â”€ rejection-email-intake spec, Requirement 10 â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+
+import { validateParsedRejection } from "@/lib/autopsy";
+import {
+  findMatchingActiveApplication,
+  buildIntakeInitialValues,
+  parseModelJson,
+} from "@/lib/types";
+import type { ParsedRejection } from "@/lib/types";
+
+const confidenceArb = fc.constantFrom<ParsedRejection["confidence"]>("high", "medium", "low");
+
+const validParsedRejectionArb: fc.Arbitrary<ParsedRejection> = fc.record({
+  company: fc.string(),
+  role: fc.string(),
+  stageReached: fc.string(),
+  rejectionDate: fc.string(),
+  confidence: confidenceArb,
+});
+
+/** Independent statement of "valid", used only to judge fc.anything() values */
+function isValidParsedRejectionShape(v: unknown): boolean {
+  if (v === null || typeof v !== "object") return false;
+  const r = v as Record<string, unknown>;
+  return (
+    ["company", "role", "stageReached", "rejectionDate"].every((k) => typeof r[k] === "string") &&
+    ["high", "medium", "low"].includes(r.confidence as string)
+  );
+}
+
+describe("validateParsedRejection", () => {
+  it("Property A: accepts every object with all five fields and a valid confidence", () => {
+    fc.assert(
+      fc.property(validParsedRejectionArb, (parsed) => {
+        expect(validateParsedRejection(parsed)).toBe(true);
+      })
+    );
+  });
+
+  it("Property B: rejects, without throwing, objects missing a field or with a bad confidence", () => {
+    const incompleteArb = fc
+      .record({
+        company: fc.option(fc.string(), { nil: undefined }),
+        role: fc.option(fc.string(), { nil: undefined }),
+        stageReached: fc.option(fc.string(), { nil: undefined }),
+        rejectionDate: fc.option(fc.string(), { nil: undefined }),
+        confidence: fc.option(fc.oneof(confidenceArb, fc.string()), { nil: undefined }),
+      })
+      .filter((o) => !isValidParsedRejectionShape(o));
+    fc.assert(
+      fc.property(incompleteArb, (value) => {
+        expect(() => validateParsedRejection(value)).not.toThrow();
+        expect(validateParsedRejection(value)).toBe(false);
+      })
+    );
+    fc.assert(
+      fc.property(fc.anything(), (value) => {
+        expect(() => validateParsedRejection(value)).not.toThrow();
+        expect(validateParsedRejection(value)).toBe(isValidParsedRejectionShape(value));
+      })
+    );
+  });
+});
+
+describe("findMatchingActiveApplication", () => {
+  // Company names with at least one visible character
+  const companyArb = fc.string({ minLength: 1, maxLength: 30 }).filter((s) => s.trim().length > 0);
+  const variantArb = (company: string) =>
+    fc
+      .tuple(
+        fc.array(fc.boolean(), { minLength: company.length, maxLength: company.length }),
+        fc.constantFrom("", " ", "  ", "\t"),
+        fc.constantFrom("", " ", "\n")
+      )
+      .map(
+        ([upper, before, after]) =>
+          before +
+          [...company].map((ch, i) => (upper[i] ? ch.toUpperCase() : ch.toLowerCase())).join("") +
+          after
+      );
+
+  it("Property C: finds the Active application from any casing or surrounding whitespace", () => {
+    fc.assert(
+      fc.property(
+        baseAppArb,
+        companyArb.chain((company) => fc.tuple(fc.constant(company), variantArb(company))),
+        fc.array(baseAppArb, { maxLength: 5 }),
+        (base, [company, variant], others) => {
+          // Only test variants that differ from the name by case and outer whitespace alone
+          fc.pre(variant.trim().toLowerCase() === company.trim().toLowerCase());
+          const target = { ...base, company, status: "Active" as const } as Application;
+          // Make sure no other Active application has the same company, so target is the match
+          const rest = others.map((o) =>
+            o.status === "Active" && o.company.trim().toLowerCase() === company.trim().toLowerCase()
+              ? { ...o, status: "Rejected" as const }
+              : o
+          ) as Application[];
+          expect(findMatchingActiveApplication(variant, [...rest, target])).toBe(target);
+        }
+      )
+    );
+  });
+
+  it("Property D: returns undefined when no Active application has that company", () => {
+    fc.assert(
+      fc.property(companyArb, fc.array(baseAppArb, { maxLength: 10 }), (company, apps) => {
+        const key = company.trim().toLowerCase();
+        const noMatch = apps.filter(
+          (a) => !(a.status === "Active" && a.company.trim().toLowerCase() === key)
+        ) as Application[];
+        expect(findMatchingActiveApplication(company, noMatch)).toBeUndefined();
+      })
+    );
+  });
+});
+
+describe("buildIntakeInitialValues", () => {
+  it("prefills Rejected, keeps the pasted email, uses today for a missing or bad date, and only known stages", () => {
+    fc.assert(
+      fc.property(
+        validParsedRejectionArb,
+        fc.oneof(isoDateArb, fc.string()),
+        fc.oneof(stageArb, fc.string()),
+        fc.string(),
+        (parsed, date, stage, email) => {
+          const today = "2026-12-01";
+          const values = buildIntakeInitialValues(
+            { ...parsed, rejectionDate: date, stageReached: stage },
+            email,
+            today
+          );
+          expect(values.status).toBe("Rejected");
+          expect(values.rejectionEmail).toBe(email);
+          const realDate =
+            /^\d{4}-\d{2}-\d{2}$/.test(date) && getLocalDateString(parseLocalDate(date)) === date;
+          expect(values.rejectionDate).toBe(realDate ? date : today);
+          const knownStages = ["Applied", "Recruiter screen", "Technical interview", "Final round"];
+          expect(values.stage).toBe(knownStages.includes(stage) ? stage : undefined);
+        }
+      )
+    );
+  });
+});
+
+describe("parseModelJson", () => {
+  it("reads JSON with or without a json code fence, and returns null for non-JSON", () => {
+    const fence = "`".repeat(3);
+    fc.assert(
+      fc.property(fc.jsonValue(), fc.boolean(), (value, fenced) => {
+        const text = JSON.stringify(value);
+        const input = fenced ? `${fence}json\n${text}\n${fence}` : text;
+        expect(parseModelJson(input)).toEqual(JSON.parse(text));
+      })
+    );
+    expect(parseModelJson("The coroner declines to answer.")).toBeNull();
+  });
+});
+
+// â”€â”€â”€ bring-your-own-key spec, Requirement 10 â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+
+import {
+  resolveApiKey,
+  selectProvider,
+  buildOpenAiCompatibleParams,
+  pickGeminiModel,
+  AI_PROVIDERS,
+} from "@/lib/aiProvider";
+
+describe("resolveApiKey", () => {
+  const emptyArb = fc.constantFrom<string | undefined>(undefined, "");
+
+  it("returns the user key whenever it is non-empty", () => {
+    fc.assert(
+      fc.property(
+        fc.string({ minLength: 1 }),
+        fc.option(fc.string(), { nil: undefined }),
+        (user, server) => {
+          expect(resolveApiKey(user, server)).toBe(user);
+        }
+      )
+    );
+  });
+
+  it("returns the server key when the user key is absent or empty", () => {
+    fc.assert(
+      fc.property(emptyArb, fc.string({ minLength: 1 }), (user, server) => {
+        expect(resolveApiKey(user, server)).toBe(server);
+      })
+    );
+  });
+
+  it("returns null when both are absent or empty", () => {
+    fc.assert(
+      fc.property(emptyArb, emptyArb, (user, server) => {
+        expect(resolveApiKey(user, server)).toBeNull();
+      })
+    );
+  });
+});
+
+describe("selectProvider", () => {
+  const providerArb = fc.constantFrom(...AI_PROVIDERS);
+
+  it("returns anthropic whenever there is no user key", () => {
+    fc.assert(
+      fc.property(fc.option(fc.oneof(providerArb, fc.string()), { nil: undefined }), (p) => {
+        expect(selectProvider(p, false)).toBe("anthropic");
+      })
+    );
+  });
+
+  it("returns anthropic for an unrecognised provider, even with a user key", () => {
+    fc.assert(
+      fc.property(
+        fc.string().filter((s) => !(AI_PROVIDERS as string[]).includes(s)),
+        (p) => {
+          expect(selectProvider(p, true)).toBe("anthropic");
+        }
+      )
+    );
+  });
+
+  it("returns the requested provider when it is recognised and there is a user key", () => {
+    fc.assert(
+      fc.property(providerArb, (p) => {
+        expect(selectProvider(p, true)).toBe(p);
+      })
+    );
+  });
+});
+
+describe("buildOpenAiCompatibleParams (provider quirks)", () => {
+  const requestArb = fc.record({
+    model: fc.constant("unused"),
+    system: fc.string(),
+    userMessage: fc.string(),
+    maxTokens: fc.integer({ min: 1, max: 20000 }),
+    tool: fc.option(
+      fc.record({
+        name: fc.stringMatching(/^[a-z_]{1,20}$/),
+        description: fc.string(),
+        schema: fc.constant({ type: "object", properties: {} } as Record<string, unknown>),
+      }),
+      { nil: undefined }
+    ),
+  });
+  const compatibleArb = fc.constantFrom<"openai" | "gemini" | "deepseek">("openai", "gemini", "deepseek");
+
+  it("forces the named tool when there is one, and sends system then user messages", () => {
+    fc.assert(
+      fc.property(compatibleArb, requestArb, (provider, req) => {
+        const p = buildOpenAiCompatibleParams(provider, "m", req);
+        const messages = p.messages as { role: string; content: string }[];
+        expect(messages.map((m) => m.role)).toEqual(["system", "user"]);
+        if (req.tool) {
+          expect(p.tool_choice).toEqual({ type: "function", function: { name: req.tool.name } });
+        } else {
+          expect(p.tools).toBeUndefined();
+        }
+      })
+    );
+  });
+
+  it("gpt-5 gets max_completion_tokens, never max_tokens; DeepSeek has thinking off and at most 8192; Gemini at least 8192", () => {
+    fc.assert(
+      fc.property(requestArb, (req) => {
+        const gpt = buildOpenAiCompatibleParams("openai", "gpt-5", req);
+        expect(gpt.max_tokens).toBeUndefined();
+        expect(gpt.max_completion_tokens).toBeGreaterThan(req.maxTokens);
+
+        const ds = buildOpenAiCompatibleParams("deepseek", "deepseek-flash", req);
+        expect(ds.thinking).toEqual({ type: "disabled" });
+        expect(ds.max_tokens).toBeLessThanOrEqual(8192);
+
+        const gem = buildOpenAiCompatibleParams("gemini", "gemini-2.5-flash", req);
+        expect(gem.max_tokens).toBeGreaterThanOrEqual(8192);
+      })
+    );
+  });
+});
+
+describe("pickGeminiModel", () => {
+  it("picks the newest stable Flash model, comparing versions part by part", () => {
+    expect(
+      pickGeminiModel([
+        "gemini-2.5-flash",
+        "gemini-3.8-flash",
+        "gemini-3.10-flash",
+        "gemini-3.10-flash-lite",
+        "gemini-4.0-flash-preview",
+        "gemini-3.10-pro",
+      ])
+    ).toBe("gemini-3.10-flash");
+    expect(pickGeminiModel(["gemini-2.5-pro"])).toBe("");
+  });
+});

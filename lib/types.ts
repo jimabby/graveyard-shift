@@ -56,11 +56,16 @@ export interface Application {
 
 // ─── App settings ─────────────────────────────────────────────────────────────
 
+/** AI providers a user can bring their own key for (bring-your-own-key spec) */
+export type AiProvider = "anthropic" | "openai" | "gemini" | "deepseek";
+
 export interface AppSettings {
   id?: number;
   ghostThresholdDays: number; // default 30
   defaultCooldownMonths: number; // default 6
   soundEnabled: boolean;
+  aiProvider?: AiProvider; // unset = the server's Anthropic key
+  userApiKey?: string; // stored only in this browser's IndexedDB; never logged
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -432,4 +437,64 @@ export function buildResurrectedApplication(
     parentGraveId: grave.id,
     preventionPlanChecklist: checklist,
   };
+}
+
+// ─── Rejection email intake (rejection-email-intake spec) ─────────────────────
+
+/** What Claude extracted from a pasted rejection email; empty string = not stated */
+export interface ParsedRejection {
+  company: string;
+  role: string;
+  stageReached: string;
+  rejectionDate: string;
+  confidence: "high" | "medium" | "low";
+}
+
+/**
+ * The first Active application to the same company (trimmed, case-insensitive),
+ * so a pasted rejection can close it instead of creating a duplicate.
+ */
+export function findMatchingActiveApplication(
+  company: string,
+  applications: Application[]
+): Application | undefined {
+  const target = company.trim().toLowerCase();
+  if (!target) return undefined;
+  return applications.find(
+    (a) => a.status === "Active" && a.company.trim().toLowerCase() === target
+  );
+}
+
+/**
+ * Turns a parsed email into ApplicationForm starting values. Only fields the
+ * email actually stated are filled; the date falls back to `today` and the
+ * stage is used only when it is one of the four known stages.
+ */
+export function buildIntakeInitialValues(
+  parsed: ParsedRejection,
+  pastedEmail: string,
+  today: string
+): Partial<NewApplicationFields> {
+  const values: Partial<NewApplicationFields> = {
+    status: "Rejected",
+    rejectionDate: isDateString(parsed.rejectionDate) ? parsed.rejectionDate : today,
+    rejectionEmail: pastedEmail,
+  };
+  if (parsed.company.trim()) values.company = parsed.company.trim();
+  if (parsed.role.trim()) values.role = parsed.role.trim();
+  if (isStage(parsed.stageReached)) values.stage = parsed.stageReached;
+  return values;
+}
+
+/**
+ * Reads JSON a model wrote as text, tolerating ```json fences around it.
+ * Returns null when it isn't JSON.
+ */
+export function parseModelJson(text: string): unknown {
+  const fenced = text.trim().match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
+  try {
+    return JSON.parse(fenced ? fenced[1] : text.trim());
+  } catch {
+    return null;
+  }
 }

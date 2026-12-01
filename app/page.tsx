@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db, getSettings, updateSettings } from "@/lib/db";
 import {
@@ -15,7 +15,13 @@ import {
   buildMarkAlivePatch,
   buildResurrectedApplication,
 } from "@/lib/types";
-import type { Application, AppSettings, NewApplicationFields } from "@/lib/types";
+import type {
+  Application,
+  AppSettings,
+  NewApplicationFields,
+  ParsedRejection,
+} from "@/lib/types";
+import { validateParsedRejection } from "@/lib/autopsy";
 
 import { GraveyardScene } from "@/components/graveyard/GraveyardScene";
 import { Toolbar } from "@/components/ui/Toolbar";
@@ -24,11 +30,20 @@ import { ApplicationForm } from "@/components/forms/ApplicationForm";
 import { AutopsyModal } from "@/components/modals/AutopsyModal";
 import { GhostModal } from "@/components/modals/GhostModal";
 import { ResurrectionModal } from "@/components/modals/ResurrectionModal";
+import {
+  ConfidenceNote,
+  RejectionIntakeModal,
+} from "@/components/modals/RejectionIntakeModal";
 import { Dashboard } from "@/components/dashboard/Dashboard";
 
 type ModalState =
   | { type: "none" }
-  | { type: "new" }
+  | {
+      type: "new";
+      initialValues?: Partial<NewApplicationFields>;
+      confidence?: ParsedRejection["confidence"];
+    }
+  | { type: "intake" }
   | { type: "edit"; app: Application }
   | { type: "autopsy"; app: Application; error?: string }
   | { type: "ghost"; app: Application }
@@ -39,6 +54,8 @@ export default function Home() {
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
   const [modal, setModal] = useState<ModalState>({ type: "none" });
   const [dashboardOpen, setDashboardOpen] = useState(false);
+  // The element that opened the current dialog, to return focus to (costume-polish Requirement 6.3)
+  const lastFocusRef = useRef<HTMLElement | null>(null);
 
   const applications = useLiveQuery(() => db.applications.toArray(), []);
 
@@ -51,6 +68,38 @@ export default function Home() {
     const next = { ...settings, ...patch };
     setSettings(next);
     await updateSettings(patch);
+  }
+
+  // ── Opening and closing dialogs ────────────────────────────────────────────
+
+  function openModal(state: ModalState) {
+    // Only from the page: a dialog opened from inside another keeps the first opener
+    if (modal.type === "none" && document.activeElement instanceof HTMLElement) {
+      lastFocusRef.current = document.activeElement;
+    }
+    setModal(state);
+  }
+
+  function closeModal() {
+    setModal({ type: "none" });
+    // After the dialog unmounts; skip if the opener is gone (e.g. a deleted grave)
+    requestAnimationFrame(() => {
+      const el = lastFocusRef.current;
+      if (el?.isConnected) el.focus();
+    });
+  }
+
+  // ── AI requests ────────────────────────────────────────────────────────────
+
+  /**
+   * The user's own provider and key, added to every AI request body
+   * (bring-your-own-key Requirement 4). Nothing is sent when no key is saved,
+   * and the server then uses its own Anthropic key.
+   */
+  function aiCredentials(): { provider?: string; userApiKey?: string } {
+    return settings.userApiKey
+      ? { provider: settings.aiProvider ?? "anthropic", userApiKey: settings.userApiKey }
+      : {};
   }
 
   // ── Application CRUD ───────────────────────────────────────────────────────
@@ -73,7 +122,8 @@ export default function Home() {
       }
       await db.applications.update(modal.app.id, editPatch);
     } else {
-      // Build the new record via buildNewApplication to centralise death-field logic
+      // Build the new record via buildNewApplication to centralise death-field logic.
+      // A pasted-email form arrives here prefilled; nothing else differs.
       const fields: NewApplicationFields = {
         company: (patch.company ?? "") as string,
         role: (patch.role ?? "") as string,
@@ -89,7 +139,7 @@ export default function Home() {
       const newApp = buildNewApplication(fields, settings);
       await db.applications.add(newApp as Application);
     }
-    setModal({ type: "none" });
+    closeModal();
   }
 
   // ── Autopsy ────────────────────────────────────────────────────────────────
@@ -106,6 +156,7 @@ export default function Home() {
         stage: app.stageOfDeath ?? app.stage,
         notes: app.notes,
         rejectionEmail: app.rejectionEmail,
+        ...aiCredentials(),
       }),
     });
 
@@ -129,14 +180,41 @@ export default function Home() {
     if (updated) setModal({ type: "autopsy", app: updated });
   }
 
+  // ── Rejection email intake ─────────────────────────────────────────────────
+
+  async function handleParseRejection(email: string): Promise<ParsedRejection> {
+    const res = await fetch("/api/parse-rejection", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, ...aiCredentials() }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || data.error) {
+      throw new Error(
+        data.error ??
+          "The coroner took too long and left the morgue. Try again in a moment."
+      );
+    }
+    if (!validateParsedRejection(data)) {
+      throw new Error(
+        "The examination was inconclusive — the email did not yield a readable report. Try again or fill in the fields manually."
+      );
+    }
+    return data;
+  }
+
   // ── Mark as Rejected ───────────────────────────────────────────────────────
 
-  async function handleMarkRejected(app: Application, date: string) {
+  async function handleMarkRejected(app: Application, date: string, rejectionEmail?: string) {
     if (app.id == null) return;
     const patch = buildMarkRejectedPatch(app, date);
     if (Object.keys(patch).length === 0) return; // invalid transition, no-op
-    await db.applications.update(app.id, patch);
-    setModal({ type: "none" });
+    // The pasted email feeds the autopsy; buildMarkRejectedPatch itself is unchanged
+    await db.applications.update(
+      app.id,
+      rejectionEmail ? { ...patch, rejectionEmail } : patch
+    );
+    closeModal();
   }
 
   // ── Delete ─────────────────────────────────────────────────────────────────
@@ -144,7 +222,7 @@ export default function Home() {
   async function handleDelete(app: Application) {
     if (app.id == null) return;
     await db.applications.delete(app.id);
-    setModal({ type: "none" });
+    closeModal();
   }
 
   // ── Ghost actions ──────────────────────────────────────────────────────────
@@ -160,6 +238,7 @@ export default function Home() {
         stage: app.stage,
         daysSince: daysSince(app.lastUpdated),
         notes: app.notes,
+        ...aiCredentials(),
       }),
     });
 
@@ -180,13 +259,13 @@ export default function Home() {
   async function handleMarkAlive(app: Application) {
     if (app.id == null) return;
     await db.applications.update(app.id, buildMarkAlivePatch(app));
-    setModal({ type: "none" });
+    closeModal();
   }
 
   async function handleBuryGhost(app: Application) {
     if (app.id == null) return;
     await db.applications.update(app.id, buildBuryGhostPatch(app));
-    setModal({ type: "none" });
+    closeModal();
   }
 
   // ── Resurrection ───────────────────────────────────────────────────────────
@@ -195,20 +274,20 @@ export default function Home() {
     if (grave.id == null) return;
     const newApp = buildResurrectedApplication(grave, checklist);
     await db.applications.add(newApp as Application);
-    setModal({ type: "none" });
+    closeModal();
   }
 
   // ── Routing helpers ────────────────────────────────────────────────────────
 
   function handleTombstoneClick(app: Application) {
-    setModal({ type: "autopsy", app });
+    openModal({ type: "autopsy", app });
   }
 
   function handleGhostClick(app: Application) {
     if (isGhost(app, settings.ghostThresholdDays)) {
-      setModal({ type: "ghost", app });
+      openModal({ type: "ghost", app });
     } else {
-      setModal({ type: "autopsy", app });
+      openModal({ type: "autopsy", app });
     }
   }
 
@@ -227,7 +306,8 @@ export default function Home() {
       <Toolbar
         settings={settings}
         onUpdateSettings={handleUpdateSettings}
-        onAddNew={() => setModal({ type: "new" })}
+        onAddNew={() => openModal({ type: "new" })}
+        onPasteEmail={() => openModal({ type: "intake" })}
         onToggleDashboard={() => setDashboardOpen((v) => !v)}
         dashboardOpen={dashboardOpen}
       />
@@ -242,7 +322,8 @@ export default function Home() {
             settings={settings}
             onTombstoneClick={handleTombstoneClick}
             onGhostClick={handleGhostClick}
-            onAddNew={() => setModal({ type: "new" })}
+            onAddNew={() => openModal({ type: "new" })}
+            onPasteEmail={() => openModal({ type: "intake" })}
           />
         )}
       </main>
@@ -250,25 +331,49 @@ export default function Home() {
       {/* ── Modals ──────────────────────────────────────────────────────────── */}
 
       {modal.type === "new" && (
-        <Modal title="✦ New Application" onClose={() => setModal({ type: "none" })}>
+        <Modal
+          title={modal.initialValues ? "✉ Confirm the Evidence" : "✦ New Application"}
+          onClose={closeModal}
+          initialFocusSelector="input[type='text']"
+        >
+          {modal.confidence && (
+            <div className="mb-4">
+              <ConfidenceNote confidence={modal.confidence} />
+            </div>
+          )}
           <ApplicationForm
+            initialValues={modal.initialValues}
             defaultCooldownMonths={settings.defaultCooldownMonths}
             onSave={handleSaveApplication}
-            onCancel={() => setModal({ type: "none" })}
+            onCancel={closeModal}
           />
         </Modal>
+      )}
+
+      {modal.type === "intake" && (
+        <RejectionIntakeModal
+          applications={applications ?? []}
+          onClose={closeModal}
+          onParse={handleParseRejection}
+          onMarkRejected={handleMarkRejected}
+          onCreateNew={(initialValues, _pastedEmail, confidence) =>
+            // The email is already in initialValues.rejectionEmail
+            setModal({ type: "new", initialValues, confidence })
+          }
+        />
       )}
 
       {modal.type === "edit" && (
         <Modal
           title={`✏ Edit — ${modal.app.company}`}
-          onClose={() => setModal({ type: "none" })}
+          onClose={closeModal}
+          initialFocusSelector="input[type='text']"
         >
           <ApplicationForm
             initial={modal.app}
             defaultCooldownMonths={settings.defaultCooldownMonths}
             onSave={handleSaveApplication}
-            onCancel={() => setModal({ type: "none" })}
+            onCancel={closeModal}
           />
         </Modal>
       )}
@@ -276,12 +381,10 @@ export default function Home() {
       {modal.type === "autopsy" && (
         <AutopsyModal
           application={modal.app}
-          onClose={() => setModal({ type: "none" })}
+          onClose={closeModal}
           onRequestAutopsy={() => handleRequestAutopsy(modal.app)}
-          onResurrect={() =>
-            setModal({ type: "resurrect", grave: modal.app })
-          }
-          onEdit={() => setModal({ type: "edit", app: modal.app })}
+          onResurrect={() => openModal({ type: "resurrect", grave: modal.app })}
+          onEdit={() => openModal({ type: "edit", app: modal.app })}
           autopsyError={modal.error}
           onMarkRejected={handleMarkRejected}
           onDelete={() => handleDelete(modal.app)}
@@ -291,7 +394,7 @@ export default function Home() {
       {modal.type === "ghost" && (
         <GhostModal
           application={modal.app}
-          onClose={() => setModal({ type: "none" })}
+          onClose={closeModal}
           onDraftFollowUp={() => handleDraftFollowUp(modal.app)}
           onMarkAlive={() => handleMarkAlive(modal.app)}
           onBury={() => handleBuryGhost(modal.app)}
@@ -303,7 +406,7 @@ export default function Home() {
         <ResurrectionModal
           grave={modal.grave}
           onConfirm={(checklist) => handleResurrect(modal.grave, checklist)}
-          onCancel={() => setModal({ type: "none" })}
+          onCancel={closeModal}
         />
       )}
     </>

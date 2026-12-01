@@ -8,7 +8,7 @@
       "matcher": "(lib/|__tests__/)",
       "action": {
         "type": "command",
-        "command": "cd \"c:\\Users\\wksun\\Documents\\programming\\graveyard-shift\" && npm run test 2>&1",
+        "command": "npm run test",
         "timeout": 60
       }
     }
