@@ -40,6 +40,7 @@ graveyard-shift/
 │   ├── apiHelpers.ts           # missingKeyResponse, coronerErrorResponse, userKeyFrom, providerFrom
 │   ├── sound.ts                # Synthesised music and event sounds (Web Audio, off by default)
 │   ├── gmail.ts                # Gmail search and reading (browser only; token never leaves it)
+│   ├── backup.ts               # Ask the browser to keep the data; download a JSON backup
 │   └── sampleData.ts           # Demo data (fictional companies only)
 │
 ├── __tests__/

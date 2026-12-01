@@ -2,7 +2,8 @@
 
 import { useId, useState } from "react";
 import type { AiProvider, Application, AppSettings } from "@/lib/types";
-import { getLocalDateString, importData as parseImportFile } from "@/lib/types";
+import { importData as parseImportFile, unbackedCount } from "@/lib/types";
+import { downloadBackup } from "@/lib/backup";
 import { SAMPLE_APPLICATIONS } from "@/lib/sampleData";
 import { db } from "@/lib/db";
 import { setSoundEnabled } from "@/lib/sound";
@@ -49,19 +50,16 @@ export function Toolbar({
       );
       if (!confirmed) return;
     }
-    await db.applications.bulkAdd(SAMPLE_APPLICATIONS as Application[]);
+    const lastId = await db.applications.bulkAdd(SAMPLE_APPLICATIONS as Application[]);
+    // Demo data can be loaded again at any time, so it never needs a backup reminder
+    if (existing === 0 && typeof lastId === "number") {
+      onUpdateSettings({ lastBackupMaxId: lastId });
+    }
   }
 
   async function exportData() {
-    const apps = await db.applications.toArray();
-    const json = JSON.stringify({ applications: apps }, null, 2);
-    const blob = new Blob([json], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `graveyard-shift-${getLocalDateString()}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
+    const maxId = await downloadBackup();
+    onUpdateSettings({ lastBackupMaxId: maxId, lastBackupAt: new Date().toISOString() });
   }
 
   async function importData() {
@@ -86,7 +84,14 @@ export function Toolbar({
             " They will be ADDED to your existing data."
         );
         if (!confirmed) return;
-        await db.applications.bulkAdd(valid);
+        // Restored records already sit in a backup file; count them as backed up,
+        // unless other records were still waiting for a backup
+        const before = await db.applications.toArray();
+        const allBackedUp = unbackedCount(before, settings.lastBackupMaxId) === 0;
+        const lastId = await db.applications.bulkAdd(valid);
+        if (allBackedUp && typeof lastId === "number") {
+          onUpdateSettings({ lastBackupMaxId: lastId });
+        }
         alert("Import complete!");
       } catch (err) {
         alert(
@@ -98,8 +103,10 @@ export function Toolbar({
   }
 
   return (
+    // Sticky, not fixed: it stays in the page's flow, so however many rows it
+    // wraps to on a narrow screen, it never covers the content below it
     <div
-      className="fixed top-0 left-0 right-0 z-30"
+      className="sticky top-0 z-30"
       style={{
         background: "rgba(10,10,15,0.85)",
         backdropFilter: "blur(8px)",
@@ -116,25 +123,27 @@ export function Toolbar({
           ☽ Graveyard Shift
         </span>
 
-        {/* Right: actions */}
-        <div className="flex items-center gap-2 ml-auto flex-wrap">
-          <ToolbarButton onClick={onAddNew} label="+ New Application" primary />
-          <ToolbarButton onClick={onPasteEmail} label="✉ Paste Rejection Email" />
-          {onCheckGmail && <ToolbarButton onClick={onCheckGmail} label="📬 Check Gmail" />}
+        {/* Right: actions; below 1280px wide the secondary ones show only their icon */}
+        <div className="flex items-center gap-2 ml-auto flex-wrap justify-end">
+          <ToolbarButton onClick={onAddNew} icon="+" label="New Application" primary />
+          <ToolbarButton onClick={onPasteEmail} icon="✉" label="Paste Rejection Email" />
+          {onCheckGmail && <ToolbarButton onClick={onCheckGmail} icon="📬" label="Check Gmail" />}
 
           <ToolbarButton
             onClick={onToggleDashboard}
-            label={dashboardOpen ? "🪦 Graveyard" : "📊 Dashboard"}
+            icon={dashboardOpen ? "🪦" : "📊"}
+            label={dashboardOpen ? "Graveyard" : "Dashboard"}
           />
 
-          <ToolbarButton onClick={loadSampleData} label="🌱 Load Demo" />
+          <ToolbarButton onClick={loadSampleData} icon="🌱" label="Load Demo" />
 
-          <ToolbarButton onClick={exportData} label="⬇ Export" />
-          <ToolbarButton onClick={importData} label="⬆ Import" />
+          <ToolbarButton onClick={exportData} icon="⬇" label="Export" />
+          <ToolbarButton onClick={importData} icon="⬆" label="Import" />
 
           <ToolbarButton
             onClick={() => setSettingsOpen((v) => !v)}
-            label="⚙ Settings"
+            icon="⚙"
+            label="Settings"
             expanded={settingsOpen}
             controls={panelId}
           />
@@ -147,7 +156,8 @@ export function Toolbar({
               setSoundEnabled(next);
               onUpdateSettings({ soundEnabled: next });
             }}
-            label={settings.soundEnabled ? "🔊 Sound on" : "🔇 Sound off"}
+            icon={settings.soundEnabled ? "🔊" : "🔇"}
+            label={settings.soundEnabled ? "Sound on" : "Sound off"}
             pressed={settings.soundEnabled}
           />
 
@@ -327,8 +337,14 @@ function SettingsPanel({
   );
 }
 
+/**
+ * A toolbar button: icon plus label. Secondary buttons show only the icon below
+ * 1280px wide (the primary one below 640px); the label is always the button's
+ * accessible name and its tooltip.
+ */
 function ToolbarButton({
   onClick,
+  icon,
   label,
   primary,
   expanded,
@@ -336,6 +352,7 @@ function ToolbarButton({
   pressed,
 }: {
   onClick: () => void;
+  icon: string;
   label: string;
   primary?: boolean;
   expanded?: boolean;
@@ -345,6 +362,8 @@ function ToolbarButton({
   return (
     <button
       onClick={onClick}
+      aria-label={label}
+      title={label}
       aria-expanded={expanded}
       aria-controls={controls}
       aria-pressed={pressed}
@@ -363,7 +382,8 @@ function ToolbarButton({
             }
       }
     >
-      {label}
+      <span aria-hidden="true">{icon}</span>
+      <span className={primary ? "hidden sm:inline ml-1" : "hidden xl:inline ml-1"}>{label}</span>
     </button>
   );
 }

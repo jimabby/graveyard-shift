@@ -187,21 +187,7 @@ export const SAMPLE_APPLICATIONS: Omit<Application, "id">[] = [
     rejectionEmail: "",
     dateOfDeath: daysAgo(4),
     stageOfDeath: "Recruiter screen",
-    autopsy: sampleAutopsy(
-      "Application wandered into the void, unanswered, until silence became the only answer.",
-      "No follow-up was sent, allowing the company to vanish without consequence.",
-      ["No follow-up email after the recruiter call", "Internal hiring freeze likely"],
-      [
-        "One polite follow-up at day 7 is professional, not pushy",
-        "A non-response after 30 days is an answer",
-      ],
-      [
-        "Set a 7-day calendar reminder to follow up after every recruiter call",
-        "Draft a polite, one-paragraph follow-up template to personalize for each role",
-        "After 30 days of silence, formally close the application and move on",
-      ],
-      "Awaited a reply that the fog had already swallowed."
-    ),
+    // No autopsy yet: eyes watch from the dark until the coroner examines it
     cooldownMonths: 6,
     resurrectionDate: computeResurrectionDate(daysAgo(4), 6),
     lastUpdated: daysAgo(4),

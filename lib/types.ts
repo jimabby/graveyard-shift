@@ -66,6 +66,8 @@ export interface AppSettings {
   soundEnabled: boolean;
   aiProvider?: AiProvider; // unset = the server's Anthropic key
   userApiKey?: string; // stored only in this browser's IndexedDB; never logged
+  lastBackupAt?: string; // ISO datetime of the last ⬇ Export
+  lastBackupMaxId?: number; // highest application id covered by a backup (or by demo data)
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -535,6 +537,10 @@ export interface Omens {
   fog: number;
   /** 0.2–0.7: darkness at the screen's edges = share of applications that died */
   gloom: number;
+  /** Graves with no autopsy yet: eyes watch from the dark until the coroner examines them */
+  unexamined: number;
+  /** Active applications still waiting for news (not yet ghosts): ravens circle overhead */
+  waiting: number;
 }
 
 export function computeOmens(
@@ -552,6 +558,7 @@ export function computeOmens(
     (a) => a.dateOfDeath !== undefined && a.dateOfDeath > cutoff && a.dateOfDeath <= today
   ).length;
   const ghosts = applications.filter((a) => isGhost(a, ghostThresholdDays, now)).length;
+  const active = applications.filter((a) => a.status === "Active").length;
 
   return {
     recentDeaths,
@@ -559,6 +566,8 @@ export function computeOmens(
     moon: recentDeaths >= 3 ? "blood" : recentDeaths >= 1 ? "ominous" : "pale",
     fog: 0.3 + (0.7 * Math.min(ghosts, 3)) / 3,
     gloom: applications.length === 0 ? 0.2 : 0.2 + (0.5 * graves.length) / applications.length,
+    unexamined: graves.filter((a) => !a.autopsy).length,
+    waiting: active - ghosts,
   };
 }
 
@@ -596,4 +605,19 @@ export function ghostPresence(
     opacity: Math.max(0.45, 0.95 - 0.25 * overdue),
     redEyes: daysSilent >= 2 * threshold,
   };
+}
+
+// ─── Backups: the data lives only in this browser ────────────────────────────
+
+/** Remind the user to export once this many applications aren't in a backup */
+export const BACKUP_NUDGE_AT = 3;
+
+/**
+ * Applications added since the last backup. Ids are assigned in increasing
+ * order, so everything above the highest backed-up id is new. (Edits to older
+ * records aren't counted; the reminder says "added".)
+ */
+export function unbackedCount(applications: Application[], lastBackupMaxId: number | undefined): number {
+  const covered = lastBackupMaxId ?? 0;
+  return applications.filter((a) => (a.id ?? 0) > covered).length;
 }

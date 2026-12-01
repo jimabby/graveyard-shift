@@ -78,6 +78,9 @@ export function MoonAndSky({ omens, strike }: MoonAndSkyProps) {
         </div>
       </div>
 
+      {/* Ravens circle while applications wait for news */}
+      <Ravens count={Math.min(omens.waiting, 5)} />
+
       {/* Lightning: once per new grave, never under reduced motion */}
       {strike > 0 && !reducedMotion && <Lightning key={strike} seed={strike} />}
 
@@ -120,7 +123,82 @@ export function MoonAndSky({ omens, strike }: MoonAndSkyProps) {
           background: `radial-gradient(ellipse at 50% 40%, transparent 45%, rgba(0,0,0,${omens.gloom.toFixed(2)}) 100%)`,
         }}
       />
+
+      {/* Eyes in the dark: one pair per grave the coroner hasn't examined yet */}
+      <WatchingEyes count={Math.min(omens.unexamined, 4)} />
     </div>
+  );
+}
+
+/** Where each pair of eyes watches from: the dark edges, away from the content */
+const EYE_SPOTS = [
+  { left: "3%", top: "58%", duration: "6.5s", delay: "-1.2s" },
+  { left: "94%", top: "47%", duration: "8s", delay: "-4s" },
+  { left: "6%", top: "78%", duration: "7.2s", delay: "-2.6s" },
+  { left: "91%", top: "71%", duration: "5.8s", delay: "-0.4s" },
+];
+
+function WatchingEyes({ count }: { count: number }) {
+  return (
+    <>
+      {EYE_SPOTS.slice(0, count).map((spot) => (
+        <div
+          key={spot.left + spot.top}
+          className="absolute flex gap-2.5 animate-blink"
+          style={{ left: spot.left, top: spot.top, animationDuration: spot.duration, animationDelay: spot.delay }}
+        >
+          {[0, 1].map((eye) => (
+            <span
+              key={eye}
+              className="block w-2.5 h-1.5 rounded-full"
+              style={{
+                background: "radial-gradient(circle, #fff6b0 0%, #e8c040 55%, #a07010 100%)",
+                boxShadow: "0 0 6px #e8c040, 0 0 16px #c8901888",
+              }}
+            />
+          ))}
+        </div>
+      ))}
+    </>
+  );
+}
+
+/** Each raven's height, size and pace across the sky (negative delays start them mid-flight) */
+const RAVEN_PATHS = [
+  { top: "14%", scale: 1, duration: "34s", delay: "-6s" },
+  { top: "24%", scale: 0.75, duration: "41s", delay: "-22s" },
+  { top: "9%", scale: 0.6, duration: "47s", delay: "-35s" },
+  { top: "31%", scale: 0.85, duration: "38s", delay: "-14s" },
+  { top: "19%", scale: 0.5, duration: "52s", delay: "-44s" },
+];
+
+function Ravens({ count }: { count: number }) {
+  return (
+    <>
+      {RAVEN_PATHS.slice(0, count).map((path) => (
+        <div
+          key={path.top}
+          className="absolute left-0 animate-fly"
+          style={{ top: path.top, animationDuration: path.duration, animationDelay: path.delay }}
+        >
+          <svg
+            viewBox="0 0 60 30"
+            className="w-20 h-10"
+            style={{ transform: `scale(${path.scale})`, filter: "drop-shadow(0 0 1px rgba(155,109,255,0.45))" }}
+          >
+            {/* Wings beat around the body's line */}
+            <g className="animate-flap" style={{ transformBox: "fill-box", transformOrigin: "50% 100%" }}>
+              <path d="M28 16 Q 18 2 4 6 Q 16 10 26 18 Z" fill="#06060a" />
+              <path d="M32 16 Q 42 2 56 6 Q 44 10 34 18 Z" fill="#06060a" />
+            </g>
+            <ellipse cx="30" cy="17" rx="9" ry="3.6" fill="#06060a" />
+            <circle cx="21" cy="15.5" r="2.8" fill="#06060a" />
+            <path d="M18.6 15 L 13.5 16.2 L 18.6 17.1 Z" fill="#06060a" />
+            <path d="M38.5 16.5 L 45 13.8 L 44 19.8 Z" fill="#06060a" />
+          </svg>
+        </div>
+      ))}
+    </>
   );
 }
 

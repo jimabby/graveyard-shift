@@ -16,11 +16,15 @@ This is a Costume Contest entry: the haunted look must be polished, and every sp
 ### Omens (the atmosphere follows the data)
 Computed by pure, tested functions in lib/types.ts (computeOmens, graveWeathering, graveTilt, ghostPresence). Explained in-app under "Reading the omens"; keep that key in step with this list.
 - Moon colour = deaths in the last 30 days: pale (none), amber (1–2), blood red (3 or more). The stats bar states the number, so the meaning never depends on colour alone.
+- A bleeding title = the same blood moon (3 or more deaths in 30 days). The blood stays clear of the subtitle.
+- Eyes blinking in the dark at the page's edges = graves with no autopsy yet (up to four pairs); they close once the coroner examines them.
+- Ravens circling the sky = Active applications still waiting for news, not yet ghosts (up to five).
 - Fog thickness = number of ghosts (thin at none, full at three).
 - Darkness at the screen's edges = share of applications that died.
-- Earth and weathering = time since death: a fresh mound under 14 days; cracks after that; moss and a lean after 180 days.
+- Earth and weathering = time since death: a fresh mound with mist rising behind the stone under 14 days; cracks after that; moss and a lean after 180 days.
 - A skeletal hand clawing out of the ground = ready to resurrect.
-- A ghost fades the longer it is silent; its eyes turn red at twice the ghost threshold.
+- A ghost fades the longer it is silent; at twice the ghost threshold its eyes turn red and it glitches in and out.
+- Interface feedback, not omens: a grave shudders on hover or focus (it can be opened), and dialogs rise into view.
 - Lightning = a new grave just appeared. Never under prefers-reduced-motion, and never behind the centred title and stats.
 - ECG trace = the coroner is examining (an AI request is running).
 

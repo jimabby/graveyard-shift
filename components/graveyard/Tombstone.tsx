@@ -45,6 +45,11 @@ export function Tombstone({ application, today, onClick }: TombstoneProps) {
       `}
       aria-label={tombstoneAriaLabel(application)}
     >
+      {/* Mist off a fresh grave rises behind the stone, so it never covers the text */}
+      {weathering === "fresh" && <RisingMist />}
+
+      {/* Hovering or focusing a grave makes it shudder: it can be opened */}
+      <div className="relative z-10 group-hover:animate-tremble group-focus-visible:animate-tremble">
       <div className="relative" style={{ transform: `rotate(${tilt}deg)`, transformOrigin: "50% 100%" }}>
         <TombstoneShape style={style} ready={ready} weathering={weathering}>
           {/* Tombstone text: only fog and label reach 4.5:1 on the stone */}
@@ -73,12 +78,19 @@ export function Tombstone({ application, today, onClick }: TombstoneProps) {
           </div>
         </TombstoneShape>
       </div>
+      </div>
 
       {/* The plot of earth the stone stands in: a fresh mound, or settled ground */}
-      <GravePlot weathering={weathering} />
+      <div className="absolute inset-0 z-20 pointer-events-none">
+        <GravePlot weathering={weathering} />
+      </div>
 
       {/* Ready to resurrect: a hand claws its way out beside the stone */}
-      {ready && <RisingHand />}
+      {ready && (
+        <div className="absolute inset-0 z-20 pointer-events-none">
+          <RisingHand />
+        </div>
+      )}
 
       {/* Resurrection label; the button's own label already says so */}
       {ready && (
@@ -90,6 +102,32 @@ export function Tombstone({ application, today, onClick }: TombstoneProps) {
         </div>
       )}
     </button>
+  );
+}
+
+/** Thin wisps of mist rising from the earth either side of a fresh grave */
+function RisingMist() {
+  return (
+    <div aria-hidden="true" className="absolute inset-x-0 bottom-3 h-16 z-0 pointer-events-none">
+      {[
+        { left: "-8%", delay: "-0.5s", duration: "5s" },
+        { left: "2%", delay: "-3s", duration: "6s" },
+        { left: "92%", delay: "-1.8s", duration: "5.5s" },
+        { left: "102%", delay: "-4.2s", duration: "6.5s" },
+      ].map((w) => (
+        <span
+          key={w.left}
+          className="absolute bottom-0 block w-3 h-9 rounded-full opacity-0 animate-wisp"
+          style={{
+            left: w.left,
+            background: "rgba(225,230,245,0.75)",
+            filter: "blur(3px)",
+            animationDelay: w.delay,
+            animationDuration: w.duration,
+          }}
+        />
+      ))}
+    </div>
   );
 }
 
@@ -366,8 +404,8 @@ export function GhostFigure({
       aria-label={`Ghost: ${application.role} at ${application.company}, silent ${daysSilent} days`}
     >
       <div className="text-center">
-        {/* Ghost SVG */}
-        <div className="relative mx-auto w-16 h-20">
+        {/* Ghost SVG; a long-overdue ghost glitches in and out */}
+        <div className={`relative mx-auto w-16 h-20 ${redEyes ? "animate-phase" : ""}`}>
           <svg
             viewBox="0 0 64 80"
             fill="none"

@@ -6,7 +6,7 @@ A local-first job-hunt tracker that turns every rejection into a tombstone. Each
 
 ---
 
-![The graveyard with demo data under a blood moon (three deaths in the last 30 days): a red-eyed ghost silent for 63 days, tombstones shaped by the stage each application died at, fresh earth on the newest graves, cracks and moss on the oldest, and skeletal hands clawing out beside the two graves that are ready to resurrect](docs/screenshot.png)
+![The graveyard with demo data under a blood moon (three deaths in the last 30 days), the title bleeding and a pair of eyes watching from the dark for the one grave not yet examined: a red-eyed ghost silent for 63 days, tombstones shaped by the stage each application died at, fresh earth on the newest graves, cracks and moss on the oldest, and skeletal hands clawing out beside the two graves that are ready to resurrect](docs/screenshot.png)
 
 ![An autopsy report from Dr. Cornelius Grimsby: cause of death, fatal wound, lessons and a three-step prevention plan](docs/autopsy.png)
 
@@ -21,10 +21,10 @@ A local-first job-hunt tracker that turns every rejection into a tombstone. Each
 - **Ghosts.** Applications with no news for 30 days (you choose) become ghosts. One click drafts a polite, plain follow-up email for the recruiter.
 - **Resurrection.** When the cooldown ends, the grave glows. Resurrecting it starts a new application with the coroner's prevention plan as a checklist.
 - **Coroner's dashboard.** Where your applications die most, the most common fatal wounds, and upcoming resurrections.
-- **Omens.** The night itself reads your data. The moon turns blood red after three deaths in a month, fog thickens with every ghost, the edges darken as more applications die, graves age from fresh earth to cracked, mossy, leaning stones, skeletal hands claw out of graves that are ready to resurrect, long-silent ghosts fade and their eyes burn red, and lightning strikes when an application dies. "Reading the omens" explains each one in the app.
+- **Omens.** The night itself reads your data. After three deaths in a month the moon turns blood red and the title bleeds; eyes watch from the dark for every grave the coroner hasn't examined, and close once it has; ravens circle while applications wait for news; fog thickens with every ghost; the edges darken as more applications die; graves age from fresh, misting earth to cracked, mossy, leaning stones; skeletal hands claw out of graves that are ready to resurrect; long-silent ghosts fade, their eyes burn red and they glitch in and out; and lightning strikes when an application dies. "Reading the omens" explains each one in the app, and every animation stops for people who ask their system for reduced motion.
 - **Sound (off until you press 🔊).** An original, slightly out-of-tune music-box waltz over night wind, plus sounds that mean something: thunder and a tolling bell for a death, a wail for a new ghost, a heartbeat for "Still Alive", a rising chime for a resurrection. Everything is synthesised in the browser; there are no audio files.
 - **Bring your own AI key.** Use the shared server key, or enter your own key for Claude, ChatGPT, Gemini or DeepSeek under ⚙ Settings. It is stored only in your browser.
-- **Your data stays yours.** Everything is stored in your browser (IndexedDB). Export and import it as JSON, or delete any record.
+- **Your data stays yours.** Everything is stored in your browser (IndexedDB), with no server database and no accounts. It survives closing the browser; the app asks the browser to keep it even when the disk runs low, and once three or more applications aren't in a backup it suggests ⬇ Export (demo data excepted). Export and import it as JSON, or delete any record. Clearing the browser's site data, or using a private window, removes it.
 - **Accessible.** Every element works by keyboard, tombstones and ghosts have descriptive screen-reader labels, text meets WCAG AA contrast, animations (and the lightning) switch off under reduced motion, and no omen relies on colour alone: the stats bar states the numbers.
 
 ---

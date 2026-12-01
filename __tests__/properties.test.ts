@@ -1443,3 +1443,73 @@ describe("Gmail helpers", () => {
     expect(q.endsWith(")")).toBe(true);
   });
 });
+
+// â”€â”€â”€ Backups: the data lives only in this browser â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+
+import { unbackedCount, BACKUP_NUDGE_AT } from "@/lib/types";
+import { requestPersistentStorage } from "@/lib/backup";
+
+describe("unbackedCount", () => {
+  it("counts exactly the applications added after the last backup", () => {
+    fc.assert(
+      fc.property(
+        fc.uniqueArray(fc.integer({ min: 1, max: 500 }), { maxLength: 30 }),
+        fc.option(fc.integer({ min: 0, max: 500 }), { nil: undefined }),
+        (ids, lastBackupMaxId) => {
+          const apps = ids.map((id) => ({ id }) as Application);
+          const expected = ids.filter((id) => id > (lastBackupMaxId ?? 0)).length;
+          expect(unbackedCount(apps, lastBackupMaxId)).toBe(expected);
+        }
+      )
+    );
+  });
+
+  it("is zero right after a backup of everything, and nudges from the third new one", () => {
+    const apps = [1, 2, 3, 4].map((id) => ({ id }) as Application);
+    expect(unbackedCount(apps, 4)).toBe(0);
+    expect(unbackedCount(apps, 1)).toBe(BACKUP_NUDGE_AT);
+    expect(unbackedCount(apps, undefined)).toBe(4);
+  });
+});
+
+describe("requestPersistentStorage", () => {
+  it("resolves to false, without throwing, where the browser API is missing", async () => {
+    await expect(requestPersistentStorage()).resolves.toBe(false);
+  });
+});
+
+describe("computeOmens â€” eyes and ravens", () => {
+  const today = "2026-12-02";
+  const now = parseLocalDate(today).getTime() + 12 * 3600 * 1000;
+  const base = {
+    company: "Acme", role: "Engineer", dateApplied: "2026-01-01", stage: "Applied" as const,
+    notes: "", rejectionEmail: "", cooldownMonths: 6,
+  };
+  const report = {
+    causeOfDeath: "c", fatalWound: "w", contributingFactors: ["f"], lessons: ["l"],
+    preventionPlan: ["a", "b", "c"], epitaph: "e",
+  };
+
+  it("eyes = graves without an autopsy; ravens = active applications not yet ghosts", () => {
+    fc.assert(
+      fc.property(
+        fc.array(fc.boolean(), { maxLength: 10 }), // each grave: examined?
+        fc.array(fc.integer({ min: 0, max: 200 }), { maxLength: 10 }), // each active: days silent
+        fc.integer({ min: 1, max: 90 }),
+        (examined, silentDays, threshold) => {
+          const graves = examined.map((done, i) => ({
+            ...base, id: i + 1, status: "Rejected" as const, dateOfDeath: "2026-06-01",
+            lastUpdated: new Date(now).toISOString(), ...(done ? { autopsy: report } : {}),
+          }));
+          const living = silentDays.map((days, i) => ({
+            ...base, id: 100 + i, status: "Active" as const,
+            lastUpdated: new Date(now - days * 86400000).toISOString(),
+          }));
+          const omens = computeOmens([...graves, ...living] as Application[], threshold, today, now);
+          expect(omens.unexamined).toBe(examined.filter((done) => !done).length);
+          expect(omens.waiting).toBe(silentDays.filter((d) => d < threshold).length);
+        }
+      )
+    );
+  });
+});

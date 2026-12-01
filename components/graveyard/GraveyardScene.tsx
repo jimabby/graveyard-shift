@@ -3,9 +3,17 @@
 import { useEffect, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db } from "@/lib/db";
-import { computeOmens, formatLocalDate, getLocalDateString, isGhost } from "@/lib/types";
+import {
+  BACKUP_NUDGE_AT,
+  computeOmens,
+  formatLocalDate,
+  getLocalDateString,
+  isGhost,
+  unbackedCount,
+} from "@/lib/types";
 import type { Application, AppSettings } from "@/lib/types";
 import { playDeathKnell, playGhostWail } from "@/lib/sound";
+import { downloadBackup } from "@/lib/backup";
 import { Tombstone, GhostFigure } from "./Tombstone";
 import { MoonAndSky } from "./MoonAndSky";
 
@@ -15,6 +23,8 @@ interface GraveyardSceneProps {
   onGhostClick: (app: Application) => void;
   onAddNew: () => void;
   onPasteEmail: () => void;
+  /** Called after the reminder's export, with the highest id now backed up */
+  onBackedUp: (maxId: number) => void;
 }
 
 export function GraveyardScene({
@@ -23,6 +33,7 @@ export function GraveyardScene({
   onGhostClick,
   onAddNew,
   onPasteEmail,
+  onBackedUp,
 }: GraveyardSceneProps) {
   const applications = useLiveQuery(() => db.applications.toArray(), []);
   const [today] = useState(getLocalDateString);
@@ -72,20 +83,26 @@ export function GraveyardScene({
       <div className="relative z-10 flex flex-col min-h-screen">
         {/* Title: the moon's colour bleeds into it */}
         <div className="text-center pt-10 pb-4 px-4">
-          <h1
-            className="text-4xl md:text-6xl font-spooky tracking-widest text-grave-moon transition-[text-shadow] duration-1000"
-            style={{
-              textShadow:
-                omens.moon === "blood"
-                  ? "0 0 22px #c8302acc, 0 0 4px #5a0e0e, 0 2px 4px rgba(0,0,0,0.8)"
-                  : omens.moon === "ominous"
-                    ? "0 0 20px #e8a05888, 0 2px 4px rgba(0,0,0,0.8)"
-                    : "0 0 20px #f0e8c066, 0 2px 4px rgba(0,0,0,0.8)",
-            }}
+          <div className="relative inline-block">
+            <h1
+              className="text-[1.7rem] sm:text-4xl md:text-6xl font-spooky tracking-wide sm:tracking-widest whitespace-nowrap text-grave-moon transition-[text-shadow] duration-1000"
+              style={{
+                textShadow:
+                  omens.moon === "blood"
+                    ? "0 0 22px #c8302acc, 0 0 4px #5a0e0e, 0 2px 4px rgba(0,0,0,0.8)"
+                    : omens.moon === "ominous"
+                      ? "0 0 20px #e8a05888, 0 2px 4px rgba(0,0,0,0.8)"
+                      : "0 0 20px #f0e8c066, 0 2px 4px rgba(0,0,0,0.8)",
+              }}
+            >
+              ☽ Graveyard Shift ☾
+            </h1>
+            {/* Under a blood moon the title bleeds */}
+            {omens.moon === "blood" && <BloodDrips />}
+          </div>
+          <p
+            className={`text-sm italic text-grave-muted ${omens.moon === "blood" ? "mt-12" : "mt-2"}`}
           >
-            ☽ Graveyard Shift ☾
-          </h1>
-          <p className="mt-2 text-sm italic text-grave-muted">
             Where rejected applications find their rest — and their lessons.
           </p>
         </div>
@@ -99,6 +116,14 @@ export function GraveyardScene({
             ghosts={ghosts.length}
             active={activeClean.length}
             offers={offers.length}
+          />
+        )}
+
+        {/* The data lives only in this browser: nudge towards a backup */}
+        {applications && (
+          <BackupReminder
+            unbacked={unbackedCount(applications, settings.lastBackupMaxId)}
+            onBackedUp={onBackedUp}
           />
         )}
 
@@ -242,16 +267,112 @@ function StatsBar({
   );
 }
 
+/**
+ * Where blood runs from the title: position, thickness, length and pace of each
+ * drip. The longest drip plus its falling drop stays above the subtitle (mt-12).
+ */
+const DRIPS = [
+  { left: 9, width: 5, height: 16, duration: 7, delay: -1 },
+  { left: 21, width: 7, height: 24, duration: 9, delay: -5 },
+  { left: 34, width: 4, height: 13, duration: 6, delay: -3 },
+  { left: 47, width: 6, height: 20, duration: 8, delay: -6.5 },
+  { left: 61, width: 5, height: 18, duration: 7.5, delay: -2 },
+  { left: 73, width: 8, height: 26, duration: 10, delay: -8 },
+  { left: 88, width: 4, height: 15, duration: 6.5, delay: -4 },
+];
+
+/** Blood creeping down from the title, a drop now and then falling from it */
+function BloodDrips() {
+  return (
+    <div aria-hidden="true" className="absolute inset-x-[4%] top-[82%] h-10 pointer-events-none">
+      {DRIPS.map((d) => (
+        <span key={d.left}>
+          <span
+            className="absolute top-0 block rounded-b-full origin-top animate-drip"
+            style={{
+              left: `${d.left}%`,
+              width: d.width,
+              height: d.height,
+              background: "linear-gradient(to bottom, #6a0808, #9e1414 60%, #c02020)",
+              boxShadow: "inset 1px 0 1px rgba(255,140,140,0.35)",
+              animationDuration: `${d.duration}s`,
+              animationDelay: `${d.delay}s`,
+            }}
+          />
+          <span
+            className="absolute block rounded-full opacity-0 animate-drop"
+            style={{
+              left: `calc(${d.left}% + ${d.width * 0.1}px)`,
+              top: d.height - 2,
+              width: d.width * 0.8,
+              height: d.width,
+              background: "#a01414",
+              animationDuration: `${d.duration}s`,
+              animationDelay: `${d.delay}s`,
+            }}
+          />
+        </span>
+      ))}
+    </div>
+  );
+}
+
+/** "N applications aren't backed up": shown from BACKUP_NUDGE_AT, dismissible for this visit */
+function BackupReminder({
+  unbacked,
+  onBackedUp,
+}: {
+  unbacked: number;
+  onBackedUp: (maxId: number) => void;
+}) {
+  const [dismissed, setDismissed] = useState(false);
+  if (dismissed || unbacked < BACKUP_NUDGE_AT) return null;
+  return (
+    <div
+      role="status"
+      className="mx-auto mt-2 mb-5 max-w-2xl px-4 py-2 rounded flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-xs text-grave-gold"
+      style={{ border: "1px solid rgba(200,168,75,0.35)", background: "rgba(200,168,75,0.06)" }}
+    >
+      <span>
+        <span className="inline-block animate-flicker" aria-hidden="true">🕯</span> {unbacked}{" "}
+        application{unbacked === 1 ? "" : "s"} added since your last backup.
+        They live only in this browser; if its data is cleared, they&apos;re gone for good.
+      </span>
+      <span className="flex gap-2">
+        <button
+          type="button"
+          onClick={() => downloadBackup().then(onBackedUp)}
+          className="px-3 py-1 rounded transition-colors hover:bg-white/5 focus-visible:ring-2 focus-visible:ring-grave-glow text-grave-gold"
+          style={{ border: "1px solid rgba(200,168,75,0.5)" }}
+        >
+          ⬇ Export a backup
+        </button>
+        <button
+          type="button"
+          onClick={() => setDismissed(true)}
+          className="px-3 py-1 rounded transition-colors hover:bg-white/5 focus-visible:ring-2 focus-visible:ring-grave-glow text-grave-muted"
+          style={{ border: "1px solid rgba(255,255,255,0.1)" }}
+        >
+          Not now
+        </button>
+      </span>
+    </div>
+  );
+}
+
 /** A key to the omens, so every effect's meaning is spelled out (spooky-ui.md) */
 function OmensKey() {
   const omens: [string, string][] = [
     ["Moon", "pale, amber after a death in the last 30 days, blood red after three"],
+    ["A bleeding title", "three or more deaths in the last 30 days, with the blood moon"],
+    ["Eyes in the dark", "graves the coroner hasn't examined yet; request an autopsy and they close"],
+    ["Ravens overhead", "applications still waiting for news"],
     ["Fog", "thickens with every ghost"],
     ["Darkness at the edges", "the share of your applications that died"],
     ["Tombstone shape", "how far it got: stone = Applied, cross = recruiter screen, obelisk = technical interview, monument = final round"],
-    ["Fresh earth, cracks, moss", "how long ago it died: under two weeks, under six months, older"],
+    ["Fresh earth and rising mist, cracks, moss", "how long ago it died: under two weeks, under six months, older"],
     ["A hand clawing out of the ground", "the cooldown is over and it is ready to resurrect"],
-    ["A ghost's red eyes", "silent for twice your ghost threshold; it fades the longer it waits"],
+    ["A ghost's red eyes and flicker", "silent for twice your ghost threshold; it fades the longer it waits"],
     ["Lightning and a tolling bell", "an application has just died"],
   ];
   return (

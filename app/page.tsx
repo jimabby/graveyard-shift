@@ -23,6 +23,7 @@ import type {
 } from "@/lib/types";
 import { validateParsedRejection } from "@/lib/autopsy";
 import { playHeartbeat, playResurrection, setSoundEnabled } from "@/lib/sound";
+import { requestPersistentStorage } from "@/lib/backup";
 
 import { GraveyardScene } from "@/components/graveyard/GraveyardScene";
 import { Toolbar } from "@/components/ui/Toolbar";
@@ -77,6 +78,16 @@ export default function Home() {
   useEffect(() => {
     setSoundEnabled(settings.soundEnabled);
   }, [settings.soundEnabled]);
+
+  // Once there is something to lose, ask the browser to keep this site's data
+  // even when the disk runs low (asked once per visit; Firefox may ask the user)
+  const persistenceAsked = useRef(false);
+  useEffect(() => {
+    if (!persistenceAsked.current && applications && applications.length > 0) {
+      persistenceAsked.current = true;
+      void requestPersistentStorage();
+    }
+  }, [applications]);
 
   async function handleUpdateSettings(patch: Partial<AppSettings>) {
     const next = { ...settings, ...patch };
@@ -329,7 +340,7 @@ export default function Home() {
         dashboardOpen={dashboardOpen}
       />
 
-      <main id="main-content" className="pt-12">
+      <main id="main-content">
         {dashboardOpen ? (
           <div className="max-w-2xl mx-auto px-4 py-8">
             <Dashboard applications={applications ?? []} />
@@ -341,6 +352,9 @@ export default function Home() {
             onGhostClick={handleGhostClick}
             onAddNew={() => openModal({ type: "new" })}
             onPasteEmail={() => openModal({ type: "intake" })}
+            onBackedUp={(maxId) =>
+              handleUpdateSettings({ lastBackupMaxId: maxId, lastBackupAt: new Date().toISOString() })
+            }
           />
         )}
       </main>

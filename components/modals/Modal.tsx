@@ -77,7 +77,7 @@ export function Modal({ title, onClose, children, wide, initialFocusSelector }: 
   const content = (
     <div
       ref={overlayRef}
-      className="fixed inset-0 z-50 flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 animate-fade-in"
       style={{ background: "rgba(2,2,8,0.85)", backdropFilter: "blur(4px)" }}
       onClick={handleOverlayClick}
       role="presentation"
@@ -87,7 +87,7 @@ export function Modal({ title, onClose, children, wide, initialFocusSelector }: 
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className={`relative flex flex-col max-h-[90vh] overflow-hidden rounded-lg ${
+        className={`relative flex flex-col max-h-[90vh] overflow-hidden rounded-lg animate-rise ${
           wide ? "w-full max-w-3xl" : "w-full max-w-xl"
         }`}
         style={{
