@@ -1,0 +1,568 @@
+{
+  "pbtResults": {
+    "12.2 Write property test for Property 2 — `buildNewApplication` with `status=Active` omits death fields": {
+      "status": "passed",
+      "lastRunTimestamp": 1795886308305
+    },
+    "12.1 Write property test for Property 1 — `buildNewApplication` with `status=Rejected` sets death fields": {
+      "status": "passed",
+      "lastRunTimestamp": 1795886316536
+    },
+    "12.3 Write property test for Property 3 — `buildMarkRejectedPatch` produces valid transition and correct fields": {
+      "status": "passed",
+      "lastRunTimestamp": 1795886323267
+    },
+    "12.5 Write property test for Property 5 — `buildMarkAlivePatch` sets status Active and updates timestamp": {
+      "status": "passed",
+      "lastRunTimestamp": 1795886327431
+    },
+    "12.4 Write property test for Property 4 — `buildBuryGhostPatch` produces valid Ghosted transition": {
+      "status": "passed",
+      "lastRunTimestamp": 1795890612761
+    },
+    "12.10 Write property test for Property 10 — input truncation never exceeds 5,000 characters": {
+      "status": "passed",
+      "lastRunTimestamp": 1795890676243
+    },
+    "12.8 Write property test for Property 8 — `validateAutopsyReport` accepts all valid reports": {
+      "status": "passed",
+      "lastRunTimestamp": 1795890677293
+    },
+    "12.6 Write property test for Property 6 — `buildResurrectedApplication` fields": {
+      "status": "passed",
+      "lastRunTimestamp": 1795890678538
+    },
+    "12.9 Write property test for Property 9 — `validateAutopsyReport` rejects all incomplete objects": {
+      "status": "passed",
+      "lastRunTimestamp": 1795890988343
+    },
+    "12.14 Write property test for Property 14 — `computeDashboardStats` by-stage counts sum to total graves": {
+      "status": "passed",
+      "lastRunTimestamp": 1796116829798
+    },
+    "12.15 Write property test for Property 15 — `exportData` / `importData` round-trip": {
+      "status": "passed",
+      "lastRunTimestamp": 1796116830488
+    }
+  },
+  "executionHistory": {
+    "1. Add `getLocalDateString` and update date helpers in `lib/types.ts`": [
+      {
+        "executionId": "6f641e94-6b29-4208-9b25-fbd14fe11a44",
+        "chatSessionId": "sess_bccb1f20-f093-4ffe-98fa-92c3c00ae517",
+        "timestamp": 1795884832610
+      },
+      {
+        "executionId": "6f641e94-6b29-4208-9b25-fbd14fe11a44",
+        "chatSessionId": "sess_bccb1f20-f093-4ffe-98fa-92c3c00ae517",
+        "timestamp": 1795884837371
+      },
+      {
+        "executionId": "6f641e94-6b29-4208-9b25-fbd14fe11a44",
+        "chatSessionId": "sess_bccb1f20-f093-4ffe-98fa-92c3c00ae517",
+        "timestamp": 1795884881876
+      }
+    ],
+    "2. Add Status-Action pure functions to `lib/types.ts`": [
+      {
+        "executionId": "6f641e94-6b29-4208-9b25-fbd14fe11a44",
+        "chatSessionId": "sess_bccb1f20-f093-4ffe-98fa-92c3c00ae517",
+        "timestamp": 1795884832683
+      },
+      {
+        "executionId": "6f641e94-6b29-4208-9b25-fbd14fe11a44",
+        "chatSessionId": "sess_bccb1f20-f093-4ffe-98fa-92c3c00ae517",
+        "timestamp": 1795884884857
+      },
+      {
+        "executionId": "6f641e94-6b29-4208-9b25-fbd14fe11a44",
+        "chatSessionId": "sess_bccb1f20-f093-4ffe-98fa-92c3c00ae517",
+        "timestamp": 1795885067939
+      }
+    ],
+    "3. Add `computeDashboardStats`, `exportData`, and `importData` to `lib/types.ts`": [
+      {
+        "executionId": "6f641e94-6b29-4208-9b25-fbd14fe11a44",
+        "chatSessionId": "sess_bccb1f20-f093-4ffe-98fa-92c3c00ae517",
+        "timestamp": 1795884832741
+      },
+      {
+        "executionId": "6f641e94-6b29-4208-9b25-fbd14fe11a44",
+        "chatSessionId": "sess_bccb1f20-f093-4ffe-98fa-92c3c00ae517",
+        "timestamp": 1795884887457
+      },
+      {
+        "executionId": "6f641e94-6b29-4208-9b25-fbd14fe11a44",
+        "chatSessionId": "sess_bccb1f20-f093-4ffe-98fa-92c3c00ae517",
+        "timestamp": 1795885070792
+      }
+    ],
+    "4. Create `lib/autopsy.ts` with schema and validator": [
+      {
+        "executionId": "6f641e94-6b29-4208-9b25-fbd14fe11a44",
+        "chatSessionId": "sess_bccb1f20-f093-4ffe-98fa-92c3c00ae517",
+        "timestamp": 1795884832792
+      },
+      {
+        "executionId": "6f641e94-6b29-4208-9b25-fbd14fe11a44",
+        "chatSessionId": "sess_bccb1f20-f093-4ffe-98fa-92c3c00ae517",
+        "timestamp": 1795884890054
+      },
+      {
+        "executionId": "6f641e94-6b29-4208-9b25-fbd14fe11a44",
+        "chatSessionId": "sess_bccb1f20-f093-4ffe-98fa-92c3c00ae517",
+        "timestamp": 1795885073704
+      }
+    ],
+    "5. Update `app/api/autopsy/route.ts`": [
+      {
+        "executionId": "6f641e94-6b29-4208-9b25-fbd14fe11a44",
+        "chatSessionId": "sess_bccb1f20-f093-4ffe-98fa-92c3c00ae517",
+        "timestamp": 1795884832843
+      },
+      {
+        "executionId": "6f641e94-6b29-4208-9b25-fbd14fe11a44",
+        "chatSessionId": "sess_bccb1f20-f093-4ffe-98fa-92c3c00ae517",
+        "timestamp": 1795885077307
+      },
+      {
+        "executionId": "6f641e94-6b29-4208-9b25-fbd14fe11a44",
+        "chatSessionId": "sess_bccb1f20-f093-4ffe-98fa-92c3c00ae517",
+        "timestamp": 1795885812529
+      }
+    ],
+    "6. Update `app/api/follow-up/route.ts`": [
+      {
+        "executionId": "6f641e94-6b29-4208-9b25-fbd14fe11a44",
+        "chatSessionId": "sess_bccb1f20-f093-4ffe-98fa-92c3c00ae517",
+        "timestamp": 1795884832919
+      },
+      {
+        "executionId": "6f641e94-6b29-4208-9b25-fbd14fe11a44",
+        "chatSessionId": "sess_bccb1f20-f093-4ffe-98fa-92c3c00ae517",
+        "timestamp": 1795885079950
+      },
+      {
+        "executionId": "6f641e94-6b29-4208-9b25-fbd14fe11a44",
+        "chatSessionId": "sess_bccb1f20-f093-4ffe-98fa-92c3c00ae517",
+        "timestamp": 1795885815260
+      }
+    ],
+    "7. Update `components/forms/ApplicationForm.tsx` for direct rejection logging": [
+      {
+        "executionId": "6f641e94-6b29-4208-9b25-fbd14fe11a44",
+        "chatSessionId": "sess_bccb1f20-f093-4ffe-98fa-92c3c00ae517",
+        "timestamp": 1795884832962
+      },
+      {
+        "executionId": "6f641e94-6b29-4208-9b25-fbd14fe11a44",
+        "chatSessionId": "sess_bccb1f20-f093-4ffe-98fa-92c3c00ae517",
+        "timestamp": 1795885082865
+      },
+      {
+        "executionId": "6f641e94-6b29-4208-9b25-fbd14fe11a44",
+        "chatSessionId": "sess_bccb1f20-f093-4ffe-98fa-92c3c00ae517",
+        "timestamp": 1795885818163
+      }
+    ],
+    "8. Add \"Mark as Rejected\" action to `AutopsyModal` and wire handler in `app/page.tsx`": [
+      {
+        "executionId": "6f641e94-6b29-4208-9b25-fbd14fe11a44",
+        "chatSessionId": "sess_bccb1f20-f093-4ffe-98fa-92c3c00ae517",
+        "timestamp": 1795884833007
+      },
+      {
+        "executionId": "6f641e94-6b29-4208-9b25-fbd14fe11a44",
+        "chatSessionId": "sess_bccb1f20-f093-4ffe-98fa-92c3c00ae517",
+        "timestamp": 1795885085959
+      },
+      {
+        "executionId": "6f641e94-6b29-4208-9b25-fbd14fe11a44",
+        "chatSessionId": "sess_bccb1f20-f093-4ffe-98fa-92c3c00ae517",
+        "timestamp": 1795885821049
+      }
+    ],
+    "9. Update `app/page.tsx` event handlers to use Status-Action functions": [
+      {
+        "executionId": "6f641e94-6b29-4208-9b25-fbd14fe11a44",
+        "chatSessionId": "sess_bccb1f20-f093-4ffe-98fa-92c3c00ae517",
+        "timestamp": 1795884833054
+      },
+      {
+        "executionId": "6f641e94-6b29-4208-9b25-fbd14fe11a44",
+        "chatSessionId": "sess_bccb1f20-f093-4ffe-98fa-92c3c00ae517",
+        "timestamp": 1795885088836
+      },
+      {
+        "executionId": "6f641e94-6b29-4208-9b25-fbd14fe11a44",
+        "chatSessionId": "sess_bccb1f20-f093-4ffe-98fa-92c3c00ae517",
+        "timestamp": 1795885823721
+      }
+    ],
+    "10. Update `components/dashboard/Dashboard.tsx` to use `computeDashboardStats`": [
+      {
+        "executionId": "6f641e94-6b29-4208-9b25-fbd14fe11a44",
+        "chatSessionId": "sess_bccb1f20-f093-4ffe-98fa-92c3c00ae517",
+        "timestamp": 1795884833099
+      },
+      {
+        "executionId": "6f641e94-6b29-4208-9b25-fbd14fe11a44",
+        "chatSessionId": "sess_bccb1f20-f093-4ffe-98fa-92c3c00ae517",
+        "timestamp": 1795885091775
+      },
+      {
+        "executionId": "6f641e94-6b29-4208-9b25-fbd14fe11a44",
+        "chatSessionId": "sess_bccb1f20-f093-4ffe-98fa-92c3c00ae517",
+        "timestamp": 1795885881168
+      }
+    ],
+    "11. Checkpoint — ensure all tests pass": [
+      {
+        "executionId": "6f641e94-6b29-4208-9b25-fbd14fe11a44",
+        "chatSessionId": "sess_bccb1f20-f093-4ffe-98fa-92c3c00ae517",
+        "timestamp": 1795884833140
+      },
+      {
+        "executionId": "6f641e94-6b29-4208-9b25-fbd14fe11a44",
+        "chatSessionId": "sess_bccb1f20-f093-4ffe-98fa-92c3c00ae517",
+        "timestamp": 1795885884101
+      },
+      {
+        "executionId": "6f641e94-6b29-4208-9b25-fbd14fe11a44",
+        "chatSessionId": "sess_bccb1f20-f093-4ffe-98fa-92c3c00ae517",
+        "timestamp": 1795885919051
+      }
+    ],
+    "12.1 Write property test for Property 1 — `buildNewApplication` with `status=Rejected` sets death fields": [
+      {
+        "executionId": "6f641e94-6b29-4208-9b25-fbd14fe11a44",
+        "chatSessionId": "sess_bccb1f20-f093-4ffe-98fa-92c3c00ae517",
+        "timestamp": 1795884833194
+      },
+      {
+        "executionId": "6f641e94-6b29-4208-9b25-fbd14fe11a44",
+        "chatSessionId": "sess_bccb1f20-f093-4ffe-98fa-92c3c00ae517",
+        "timestamp": 1795885922592
+      },
+      {
+        "executionId": "6f641e94-6b29-4208-9b25-fbd14fe11a44",
+        "chatSessionId": "sess_bccb1f20-f093-4ffe-98fa-92c3c00ae517",
+        "timestamp": 1795890621428
+      }
+    ],
+    "12.2 Write property test for Property 2 — `buildNewApplication` with `status=Active` omits death fields": [
+      {
+        "executionId": "6f641e94-6b29-4208-9b25-fbd14fe11a44",
+        "chatSessionId": "sess_bccb1f20-f093-4ffe-98fa-92c3c00ae517",
+        "timestamp": 1795884833238
+      },
+      {
+        "executionId": "6f641e94-6b29-4208-9b25-fbd14fe11a44",
+        "chatSessionId": "sess_bccb1f20-f093-4ffe-98fa-92c3c00ae517",
+        "timestamp": 1795885925269
+      },
+      {
+        "executionId": "6f641e94-6b29-4208-9b25-fbd14fe11a44",
+        "chatSessionId": "sess_bccb1f20-f093-4ffe-98fa-92c3c00ae517",
+        "timestamp": 1795890624056
+      }
+    ],
+    "12.3 Write property test for Property 3 — `buildMarkRejectedPatch` produces valid transition and correct fields": [
+      {
+        "executionId": "6f641e94-6b29-4208-9b25-fbd14fe11a44",
+        "chatSessionId": "sess_bccb1f20-f093-4ffe-98fa-92c3c00ae517",
+        "timestamp": 1795884833289
+      },
+      {
+        "executionId": "6f641e94-6b29-4208-9b25-fbd14fe11a44",
+        "chatSessionId": "sess_bccb1f20-f093-4ffe-98fa-92c3c00ae517",
+        "timestamp": 1795885928047
+      },
+      {
+        "executionId": "6f641e94-6b29-4208-9b25-fbd14fe11a44",
+        "chatSessionId": "sess_bccb1f20-f093-4ffe-98fa-92c3c00ae517",
+        "timestamp": 1795890626945
+      }
+    ],
+    "12.4 Write property test for Property 4 — `buildBuryGhostPatch` produces valid Ghosted transition": [
+      {
+        "executionId": "6f641e94-6b29-4208-9b25-fbd14fe11a44",
+        "chatSessionId": "sess_bccb1f20-f093-4ffe-98fa-92c3c00ae517",
+        "timestamp": 1795884833342
+      },
+      {
+        "executionId": "6f641e94-6b29-4208-9b25-fbd14fe11a44",
+        "chatSessionId": "sess_bccb1f20-f093-4ffe-98fa-92c3c00ae517",
+        "timestamp": 1795885930818
+      },
+      {
+        "executionId": "6f641e94-6b29-4208-9b25-fbd14fe11a44",
+        "chatSessionId": "sess_bccb1f20-f093-4ffe-98fa-92c3c00ae517",
+        "timestamp": 1795890629964
+      }
+    ],
+    "12.5 Write property test for Property 5 — `buildMarkAlivePatch` sets status Active and updates timestamp": [
+      {
+        "executionId": "6f641e94-6b29-4208-9b25-fbd14fe11a44",
+        "chatSessionId": "sess_bccb1f20-f093-4ffe-98fa-92c3c00ae517",
+        "timestamp": 1795884833393
+      },
+      {
+        "executionId": "6f641e94-6b29-4208-9b25-fbd14fe11a44",
+        "chatSessionId": "sess_bccb1f20-f093-4ffe-98fa-92c3c00ae517",
+        "timestamp": 1795885933532
+      },
+      {
+        "executionId": "6f641e94-6b29-4208-9b25-fbd14fe11a44",
+        "chatSessionId": "sess_bccb1f20-f093-4ffe-98fa-92c3c00ae517",
+        "timestamp": 1795890632724
+      }
+    ],
+    "12.6 Write property test for Property 6 — `buildResurrectedApplication` fields": [
+      {
+        "executionId": "6f641e94-6b29-4208-9b25-fbd14fe11a44",
+        "chatSessionId": "sess_bccb1f20-f093-4ffe-98fa-92c3c00ae517",
+        "timestamp": 1795884833444
+      },
+      {
+        "executionId": "6f641e94-6b29-4208-9b25-fbd14fe11a44",
+        "chatSessionId": "sess_bccb1f20-f093-4ffe-98fa-92c3c00ae517",
+        "timestamp": 1795885936316
+      },
+      {
+        "executionId": "6f641e94-6b29-4208-9b25-fbd14fe11a44",
+        "chatSessionId": "sess_bccb1f20-f093-4ffe-98fa-92c3c00ae517",
+        "timestamp": 1795890997411
+      }
+    ],
+    "12.7 Write property test for Property 7 — no `resurrectionDate` without `dateOfDeath`": [
+      {
+        "executionId": "6f641e94-6b29-4208-9b25-fbd14fe11a44",
+        "chatSessionId": "sess_bccb1f20-f093-4ffe-98fa-92c3c00ae517",
+        "timestamp": 1795884833501
+      },
+      {
+        "executionId": "6f641e94-6b29-4208-9b25-fbd14fe11a44",
+        "chatSessionId": "sess_bccb1f20-f093-4ffe-98fa-92c3c00ae517",
+        "timestamp": 1795885939054
+      },
+      {
+        "executionId": "6f641e94-6b29-4208-9b25-fbd14fe11a44",
+        "chatSessionId": "sess_bccb1f20-f093-4ffe-98fa-92c3c00ae517",
+        "timestamp": 1795891000283
+      }
+    ],
+    "12.8 Write property test for Property 8 — `validateAutopsyReport` accepts all valid reports": [
+      {
+        "executionId": "6f641e94-6b29-4208-9b25-fbd14fe11a44",
+        "chatSessionId": "sess_bccb1f20-f093-4ffe-98fa-92c3c00ae517",
+        "timestamp": 1795884833557
+      },
+      {
+        "executionId": "6f641e94-6b29-4208-9b25-fbd14fe11a44",
+        "chatSessionId": "sess_bccb1f20-f093-4ffe-98fa-92c3c00ae517",
+        "timestamp": 1795885941964
+      },
+      {
+        "executionId": "6f641e94-6b29-4208-9b25-fbd14fe11a44",
+        "chatSessionId": "sess_bccb1f20-f093-4ffe-98fa-92c3c00ae517",
+        "timestamp": 1795891003253
+      }
+    ],
+    "12.9 Write property test for Property 9 — `validateAutopsyReport` rejects all incomplete objects": [
+      {
+        "executionId": "6f641e94-6b29-4208-9b25-fbd14fe11a44",
+        "chatSessionId": "sess_bccb1f20-f093-4ffe-98fa-92c3c00ae517",
+        "timestamp": 1795884833605
+      },
+      {
+        "executionId": "6f641e94-6b29-4208-9b25-fbd14fe11a44",
+        "chatSessionId": "sess_bccb1f20-f093-4ffe-98fa-92c3c00ae517",
+        "timestamp": 1795885944765
+      },
+      {
+        "executionId": "6f641e94-6b29-4208-9b25-fbd14fe11a44",
+        "chatSessionId": "sess_bccb1f20-f093-4ffe-98fa-92c3c00ae517",
+        "timestamp": 1795891006161
+      }
+    ],
+    "12.10 Write property test for Property 10 — input truncation never exceeds 5,000 characters": [
+      {
+        "executionId": "6f641e94-6b29-4208-9b25-fbd14fe11a44",
+        "chatSessionId": "sess_bccb1f20-f093-4ffe-98fa-92c3c00ae517",
+        "timestamp": 1795884833651
+      },
+      {
+        "executionId": "6f641e94-6b29-4208-9b25-fbd14fe11a44",
+        "chatSessionId": "sess_bccb1f20-f093-4ffe-98fa-92c3c00ae517",
+        "timestamp": 1795885947673
+      },
+      {
+        "executionId": "6f641e94-6b29-4208-9b25-fbd14fe11a44",
+        "chatSessionId": "sess_bccb1f20-f093-4ffe-98fa-92c3c00ae517",
+        "timestamp": 1795891009293
+      },
+      {
+        "executionId": "343dd7cd-5756-4446-bddb-2162f9de61b1",
+        "chatSessionId": "sess_bccb1f20-f093-4ffe-98fa-92c3c00ae517",
+        "timestamp": 1796117603576
+      }
+    ],
+    "12.11 Write property test for Property 11 — `getLocalDateString` returns `YYYY-MM-DD`": [
+      {
+        "executionId": "6f641e94-6b29-4208-9b25-fbd14fe11a44",
+        "chatSessionId": "sess_bccb1f20-f093-4ffe-98fa-92c3c00ae517",
+        "timestamp": 1795884833690
+      },
+      {
+        "executionId": "6f641e94-6b29-4208-9b25-fbd14fe11a44",
+        "chatSessionId": "sess_bccb1f20-f093-4ffe-98fa-92c3c00ae517",
+        "timestamp": 1795885950794
+      },
+      {
+        "executionId": "343dd7cd-5756-4446-bddb-2162f9de61b1",
+        "chatSessionId": "sess_bccb1f20-f093-4ffe-98fa-92c3c00ae517",
+        "timestamp": 1796116622744
+      }
+    ],
+    "12.12 Write property test for Property 12 — `isReadyToResurrect` iff `resurrectionDate ≤ today`": [
+      {
+        "executionId": "6f641e94-6b29-4208-9b25-fbd14fe11a44",
+        "chatSessionId": "sess_bccb1f20-f093-4ffe-98fa-92c3c00ae517",
+        "timestamp": 1795884833739
+      },
+      {
+        "executionId": "6f641e94-6b29-4208-9b25-fbd14fe11a44",
+        "chatSessionId": "sess_bccb1f20-f093-4ffe-98fa-92c3c00ae517",
+        "timestamp": 1795885953396
+      },
+      {
+        "executionId": "343dd7cd-5756-4446-bddb-2162f9de61b1",
+        "chatSessionId": "sess_bccb1f20-f093-4ffe-98fa-92c3c00ae517",
+        "timestamp": 1796116626225
+      }
+    ],
+    "12.13 Write property test for Property 13 — `computeResurrectionDate` returns correct calendar month": [
+      {
+        "executionId": "6f641e94-6b29-4208-9b25-fbd14fe11a44",
+        "chatSessionId": "sess_bccb1f20-f093-4ffe-98fa-92c3c00ae517",
+        "timestamp": 1795884833786
+      },
+      {
+        "executionId": "6f641e94-6b29-4208-9b25-fbd14fe11a44",
+        "chatSessionId": "sess_bccb1f20-f093-4ffe-98fa-92c3c00ae517",
+        "timestamp": 1795885956066
+      },
+      {
+        "executionId": "343dd7cd-5756-4446-bddb-2162f9de61b1",
+        "chatSessionId": "sess_bccb1f20-f093-4ffe-98fa-92c3c00ae517",
+        "timestamp": 1796116632366
+      }
+    ],
+    "12.14 Write property test for Property 14 — `computeDashboardStats` by-stage counts sum to total graves": [
+      {
+        "executionId": "6f641e94-6b29-4208-9b25-fbd14fe11a44",
+        "chatSessionId": "sess_bccb1f20-f093-4ffe-98fa-92c3c00ae517",
+        "timestamp": 1795884833826
+      },
+      {
+        "executionId": "6f641e94-6b29-4208-9b25-fbd14fe11a44",
+        "chatSessionId": "sess_bccb1f20-f093-4ffe-98fa-92c3c00ae517",
+        "timestamp": 1795885959122
+      },
+      {
+        "executionId": "343dd7cd-5756-4446-bddb-2162f9de61b1",
+        "chatSessionId": "sess_bccb1f20-f093-4ffe-98fa-92c3c00ae517",
+        "timestamp": 1796116657523
+      },
+      {
+        "executionId": "343dd7cd-5756-4446-bddb-2162f9de61b1",
+        "chatSessionId": "sess_bccb1f20-f093-4ffe-98fa-92c3c00ae517",
+        "timestamp": 1796116677688
+      },
+      {
+        "executionId": "343dd7cd-5756-4446-bddb-2162f9de61b1",
+        "chatSessionId": "sess_bccb1f20-f093-4ffe-98fa-92c3c00ae517",
+        "timestamp": 1796117570147
+      }
+    ],
+    "12.15 Write property test for Property 15 — `exportData` / `importData` round-trip": [
+      {
+        "executionId": "6f641e94-6b29-4208-9b25-fbd14fe11a44",
+        "chatSessionId": "sess_bccb1f20-f093-4ffe-98fa-92c3c00ae517",
+        "timestamp": 1795884833873
+      },
+      {
+        "executionId": "6f641e94-6b29-4208-9b25-fbd14fe11a44",
+        "chatSessionId": "sess_bccb1f20-f093-4ffe-98fa-92c3c00ae517",
+        "timestamp": 1795885961831
+      },
+      {
+        "executionId": "343dd7cd-5756-4446-bddb-2162f9de61b1",
+        "chatSessionId": "sess_bccb1f20-f093-4ffe-98fa-92c3c00ae517",
+        "timestamp": 1796116665253
+      },
+      {
+        "executionId": "343dd7cd-5756-4446-bddb-2162f9de61b1",
+        "chatSessionId": "sess_bccb1f20-f093-4ffe-98fa-92c3c00ae517",
+        "timestamp": 1796116691409
+      },
+      {
+        "executionId": "343dd7cd-5756-4446-bddb-2162f9de61b1",
+        "chatSessionId": "sess_bccb1f20-f093-4ffe-98fa-92c3c00ae517",
+        "timestamp": 1796117571204
+      }
+    ],
+    "13. Polish: README, `.gitignore`, and ESLint": [
+      {
+        "executionId": "6f641e94-6b29-4208-9b25-fbd14fe11a44",
+        "chatSessionId": "sess_bccb1f20-f093-4ffe-98fa-92c3c00ae517",
+        "timestamp": 1795884833921
+      },
+      {
+        "executionId": "6f641e94-6b29-4208-9b25-fbd14fe11a44",
+        "chatSessionId": "sess_bccb1f20-f093-4ffe-98fa-92c3c00ae517",
+        "timestamp": 1795885964703
+      },
+      {
+        "executionId": "343dd7cd-5756-4446-bddb-2162f9de61b1",
+        "chatSessionId": "sess_bccb1f20-f093-4ffe-98fa-92c3c00ae517",
+        "timestamp": 1796116665342
+      },
+      {
+        "executionId": "343dd7cd-5756-4446-bddb-2162f9de61b1",
+        "chatSessionId": "sess_bccb1f20-f093-4ffe-98fa-92c3c00ae517",
+        "timestamp": 1796116706531
+      },
+      {
+        "executionId": "343dd7cd-5756-4446-bddb-2162f9de61b1",
+        "chatSessionId": "sess_bccb1f20-f093-4ffe-98fa-92c3c00ae517",
+        "timestamp": 1796117571427
+      }
+    ],
+    "14. Final checkpoint — ensure all tests pass": [
+      {
+        "executionId": "6f641e94-6b29-4208-9b25-fbd14fe11a44",
+        "chatSessionId": "sess_bccb1f20-f093-4ffe-98fa-92c3c00ae517",
+        "timestamp": 1795884833968
+      },
+      {
+        "executionId": "343dd7cd-5756-4446-bddb-2162f9de61b1",
+        "chatSessionId": "sess_bccb1f20-f093-4ffe-98fa-92c3c00ae517",
+        "timestamp": 1796117610494
+      },
+      {
+        "executionId": "343dd7cd-5756-4446-bddb-2162f9de61b1",
+        "chatSessionId": "sess_bccb1f20-f093-4ffe-98fa-92c3c00ae517",
+        "timestamp": 1796117713678
+      }
+    ],
+    "12. Upgrade property-based tests in `__tests__/properties.test.ts`": [
+      {
+        "executionId": "343dd7cd-5756-4446-bddb-2162f9de61b1",
+        "chatSessionId": "sess_bccb1f20-f093-4ffe-98fa-92c3c00ae517",
+        "timestamp": 1796117603636
+      }
+    ]
+  }
+}
