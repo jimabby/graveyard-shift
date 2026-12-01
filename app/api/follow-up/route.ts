@@ -1,18 +1,37 @@
 import { NextRequest, NextResponse } from "next/server";
 import Anthropic from "@anthropic-ai/sdk";
+import {
+  capText,
+  coronerErrorResponse,
+  missingKeyResponse,
+  MAX_LONG_TEXT,
+  MAX_SHORT_TEXT,
+} from "@/lib/apiHelpers";
+
+export const maxDuration = 60;
 
 const client = new Anthropic({
   apiKey: process.env.ANTHROPIC_API_KEY,
 });
 
 export async function POST(request: NextRequest) {
+  const noKey = missingKeyResponse();
+  if (noKey) return noKey;
+
   try {
-    const body = await request.json();
-    const { role, company, stage, daysSince, notes } = body;
+    const body = await request.json().catch(() => ({}));
+    const role = capText(body.role, MAX_SHORT_TEXT);
+    const company = capText(body.company, MAX_SHORT_TEXT);
+    const stage = capText(body.stage, MAX_SHORT_TEXT);
+    const notes = capText(body.notes, MAX_LONG_TEXT);
+    const daysSince =
+      typeof body.daysSince === "number" && Number.isFinite(body.daysSince)
+        ? Math.max(0, Math.round(body.daysSince))
+        : null;
 
     if (!role || !company || !stage) {
       return NextResponse.json(
-        { error: "role, company, and stage are required" },
+        { error: "The ghost needs a company, role and stage before it can write. Fill them in and try again." },
         { status: 400 }
       );
     }
@@ -41,11 +60,6 @@ Write a brief, professional follow-up email body.`,
 
     return NextResponse.json({ draft });
   } catch (err: unknown) {
-    console.error("Follow-up API error:", err);
-    const message = err instanceof Error ? err.message : "Unknown error";
-    return NextResponse.json(
-      { error: `Failed to draft follow-up: ${message}` },
-      { status: 500 }
-    );
+    return coronerErrorResponse(err, "Follow-up");
   }
 }

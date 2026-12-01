@@ -1,26 +1,42 @@
 import { NextRequest, NextResponse } from "next/server";
 import Anthropic from "@anthropic-ai/sdk";
 import { validateAutopsyReport, AUTOPSY_SCHEMA } from "@/lib/autopsy";
+import { clampEpitaph } from "@/lib/types";
+import {
+  capText,
+  coronerErrorResponse,
+  missingKeyResponse,
+  MAX_LONG_TEXT,
+  MAX_SHORT_TEXT,
+} from "@/lib/apiHelpers";
+
+// Give Claude time to finish a full report before the platform times out
+export const maxDuration = 60;
 
 const client = new Anthropic({
   apiKey: process.env.ANTHROPIC_API_KEY,
 });
 
 export async function POST(request: NextRequest) {
+  const noKey = missingKeyResponse();
+  if (noKey) return noKey;
+
   try {
-    const body = await request.json();
-    const { role, company, stage, notes, rejectionEmail } = body;
+    const body = await request.json().catch(() => ({}));
+
+    // Cap every input so a public deployment can't be fed unbounded text (Requirement 6)
+    const role = capText(body.role, MAX_SHORT_TEXT);
+    const company = capText(body.company, MAX_SHORT_TEXT);
+    const stage = capText(body.stage, MAX_SHORT_TEXT);
+    const truncatedNotes = capText(body.notes, MAX_LONG_TEXT);
+    const truncatedRejectionEmail = capText(body.rejectionEmail, MAX_LONG_TEXT);
 
     if (!role || !stage) {
       return NextResponse.json(
-        { error: "role and stage are required" },
+        { error: "The coroner needs at least a role and a stage to examine. Fill them in and try again." },
         { status: 400 }
       );
     }
-
-    // Cap inputs to stay within token limits (Requirement 6.1, 6.2)
-    const truncatedNotes = (notes || "").slice(0, 5000);
-    const truncatedRejectionEmail = (rejectionEmail || "").slice(0, 5000);
 
     const context = [
       `Role: ${role}`,
@@ -68,9 +84,8 @@ RULES:
     if (toolUse && toolUse.type === "tool_use") {
       const report = toolUse.input as Record<string, unknown>;
 
-      // Clamp epitaph
-      if (typeof report.epitaph === "string" && report.epitaph.length > 60) {
-        report.epitaph = report.epitaph.slice(0, 57) + "...";
+      if (typeof report.epitaph === "string") {
+        report.epitaph = clampEpitaph(report.epitaph);
       }
 
       // Validate before returning (Requirement 5.4, 5.5)
@@ -92,8 +107,8 @@ RULES:
     if (textBlock && textBlock.type === "text") {
       try {
         const parsed = JSON.parse(textBlock.text);
-        if (parsed.epitaph && parsed.epitaph.length > 60) {
-          parsed.epitaph = parsed.epitaph.slice(0, 57) + "...";
+        if (typeof parsed?.epitaph === "string") {
+          parsed.epitaph = clampEpitaph(parsed.epitaph);
         }
 
         // Validate before returning (Requirement 5.4, 5.5)
@@ -121,12 +136,6 @@ RULES:
       { status: 500 }
     );
   } catch (err: unknown) {
-    console.error("Autopsy API error:", err);
-    const message =
-      err instanceof Error ? err.message : "An unknown error occurred";
-    return NextResponse.json(
-      { error: `The coroner's examination failed: ${message}` },
-      { status: 500 }
-    );
+    return coronerErrorResponse(err, "Autopsy");
   }
 }

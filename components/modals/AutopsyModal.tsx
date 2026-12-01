@@ -2,8 +2,9 @@
 
 import { useState } from "react";
 import { Modal } from "./Modal";
+import { DeleteButton } from "@/components/ui/DeleteButton";
 import type { Application, AutopsyReport } from "@/lib/types";
-import { isReadyToResurrect, getLocalDateString } from "@/lib/types";
+import { isReadyToResurrect, getLocalDateString, formatLocalDate } from "@/lib/types";
 
 interface AutopsyModalProps {
   application: Application;
@@ -13,6 +14,7 @@ interface AutopsyModalProps {
   onEdit: () => void;
   autopsyError?: string;
   onMarkRejected?: (app: Application, date: string) => void;
+  onDelete?: () => void;
 }
 
 export function AutopsyModal({
@@ -23,6 +25,7 @@ export function AutopsyModal({
   onEdit,
   autopsyError,
   onMarkRejected,
+  onDelete,
 }: AutopsyModalProps) {
   const [loading, setLoading] = useState(false);
   const [localError, setLocalError] = useState("");
@@ -75,12 +78,12 @@ export function AutopsyModal({
             </h3>
             <p
               className="text-sm italic mt-0.5"
-              style={{ color: "#7878988" }}
+              style={{ color: "#8888a8" }}
             >
               {application.company}
             </p>
           </div>
-          <div className="flex flex-col items-end gap-1 text-xs" style={{ color: "#6868888" }}>
+          <div className="flex flex-col items-end gap-1 text-xs" style={{ color: "#8888a8" }}>
             <span>Applied: {fmtDate(application.dateApplied)}</span>
             {application.dateOfDeath && (
               <span style={{ color: "#8b4040" }}>
@@ -212,6 +215,12 @@ export function AutopsyModal({
             >
               🪦 Mark as Rejected
             </button>
+          )}
+          {onDelete && (
+            <DeleteButton
+              label={`${application.role} at ${application.company}`}
+              onDelete={onDelete}
+            />
           )}
         </div>
         <button
@@ -417,13 +426,13 @@ function ResurrectionPanel({
         <div>
           <div
             className="text-xs font-spooky"
-            style={{ color: ready ? "#c8a8ff" : "#7868988" }}
+            style={{ color: ready ? "#c8a8ff" : "#8888a8" }}
           >
             {ready ? "✦ Ready to Resurrect ✦" : "⌛ Resting in peace until…"}
           </div>
           <div
             className="text-xs mt-0.5"
-            style={{ color: ready ? "#9b6dff" : "#6868888" }}
+            style={{ color: ready ? "#9b6dff" : "#8888a8" }}
           >
             {fmtDate(application.resurrectionDate!)}
           </div>
@@ -467,9 +476,5 @@ function StatusBadge({ status }: { status: string }) {
 }
 
 function fmtDate(d: string) {
-  return new Date(d).toLocaleDateString("en-US", {
-    month: "long",
-    day: "numeric",
-    year: "numeric",
-  });
+  return formatLocalDate(d);
 }

@@ -16,12 +16,17 @@ import {
   exportData,
   importData,
   computeDashboardStats,
+  parseLocalDate,
+  formatLocalDate,
+  daysSince,
+  capText,
+  MAX_LONG_TEXT,
+  MAX_SHORT_TEXT,
 } from "@/lib/types";
 import type {
   Application,
   ApplicationStatus,
   ApplicationStage,
-  AutopsyReport,
   NewApplicationFields,
 } from "@/lib/types";
 
@@ -84,7 +89,9 @@ describe("computeResurrectionDate", () => {
         const expectedStr = `${expected.getFullYear()}-${pad(expected.getMonth() + 1)}-${pad(expected.getDate())}`;
 
         expect(result).toBe(expectedStr);
-        expect(new Date(result) >= start).toBe(true);
+        // Compare as local dates: new Date("YYYY-MM-DD") is UTC midnight,
+        // which is the previous evening west of Greenwich
+        expect(parseLocalDate(result) >= start).toBe(true);
       })
     );
   });
@@ -181,48 +188,9 @@ describe("isGrave / dashboard counts", () => {
       })
     );
   });
-
-  it("by-stage counts sum to total graves", () => {
-    fc.assert(
-      fc.property(
-        fc.array(
-          fc.record({
-            status: fc.constantFrom<ApplicationStatus>("Rejected", "Ghosted"),
-            stageOfDeath: stageArb,
-          }),
-          { minLength: 0, maxLength: 20 }
-        ),
-        (graves) => {
-          const byStage: Record<string, number> = {};
-          for (const g of graves) {
-            const s = g.stageOfDeath;
-            byStage[s] = (byStage[s] ?? 0) + 1;
-          }
-          const total = Object.values(byStage).reduce((a, b) => a + b, 0);
-          expect(total).toBe(graves.length);
-        }
-      )
-    );
-  });
 });
 
-// ─── 5. Autopsy parser ───────────────────────────────────────────────────────
-
-function isValidAutopsyReport(obj: unknown): obj is AutopsyReport {
-  if (!obj || typeof obj !== "object") return false;
-  const r = obj as Record<string, unknown>;
-  if (typeof r.causeOfDeath !== "string") return false;
-  if (typeof r.fatalWound !== "string") return false;
-  if (!Array.isArray(r.contributingFactors)) return false;
-  if (r.contributingFactors.length < 1 || r.contributingFactors.length > 3)
-    return false;
-  if (!Array.isArray(r.lessons)) return false;
-  if (r.lessons.length < 1 || r.lessons.length > 3) return false;
-  if (!Array.isArray(r.preventionPlan)) return false;
-  if (r.preventionPlan.length !== 3) return false;
-  if (typeof r.epitaph !== "string") return false;
-  return true;
-}
+// ─── 5. Autopsy reports (validator tests: Properties 8 and 9 below) ──────────
 
 const validAutopsyArb = fc.record({
   causeOfDeath: fc.string({ minLength: 1 }),
@@ -240,56 +208,13 @@ const validAutopsyArb = fc.record({
   epitaph: fc.string({ maxLength: 60 }),
 });
 
-describe("autopsy parser", () => {
-  it("accepts every valid autopsy object", () => {
-    fc.assert(
-      fc.property(validAutopsyArb, (report) => {
-        expect(isValidAutopsyReport(report)).toBe(true);
-      })
-    );
-  });
-
-  it("rejects objects missing required fields without throwing", () => {
-    fc.assert(
-      fc.property(
-        fc.record({
-          // random subset of fields — intentionally incomplete
-          causeOfDeath: fc.option(fc.string()),
-          fatalWound: fc.option(fc.string()),
-        }),
-        (partial) => {
-          expect(() => isValidAutopsyReport(partial)).not.toThrow();
-          if (!partial.causeOfDeath || !partial.fatalWound) {
-            expect(isValidAutopsyReport(partial)).toBe(false);
-          }
-        }
-      )
-    );
-  });
-
+describe("clampEpitaph", () => {
   it("never displays an epitaph longer than 60 characters", () => {
     fc.assert(
       fc.property(fc.string({ maxLength: 200 }), (raw) => {
         const clamped = clampEpitaph(raw);
         expect(clamped.length).toBeLessThanOrEqual(60);
       })
-    );
-  });
-});
-
-// ─── 6. Export/import roundtrip ──────────────────────────────────────────────
-
-describe("export/import roundtrip", () => {
-  it("serialising and deserialising applications produces identical data", () => {
-    fc.assert(
-      fc.property(
-        fc.array(baseAppArb, { minLength: 0, maxLength: 20 }),
-        (apps) => {
-          const exported = JSON.stringify({ applications: apps });
-          const imported = JSON.parse(exported);
-          expect(imported.applications).toEqual(apps);
-        }
-      )
     );
   });
 });
@@ -573,21 +498,30 @@ describe("buildResurrectedApplication", () => {
 });
 
 // Feature: graveyard-shift-v2, Property 10: Input truncation never exceeds 5000 chars
-describe("input truncation (autopsy route inline slice)", () => {
-  it("truncated string never exceeds 5000 characters", () => {
+describe("capText (input caps used by both API routes)", () => {
+  it("never returns more than the limit", () => {
     // Validates: Requirements 6.1, 6.2
     fc.assert(
-      fc.property(fc.string(), (s) => {
-        expect(s.slice(0, 5000).length).toBeLessThanOrEqual(5000);
+      fc.property(fc.string({ maxLength: 12000 }), (s) => {
+        expect(capText(s, MAX_LONG_TEXT).length).toBeLessThanOrEqual(MAX_LONG_TEXT);
+        expect(capText(s, MAX_SHORT_TEXT).length).toBeLessThanOrEqual(MAX_SHORT_TEXT);
       })
     );
   });
 
-  it("strings at or under 5000 chars are unchanged by truncation", () => {
+  it("leaves strings at or under the limit unchanged", () => {
     // Validates: Requirements 6.1, 6.2
     fc.assert(
-      fc.property(fc.string({ maxLength: 5000 }), (s) => {
-        expect(s.slice(0, 5000)).toBe(s);
+      fc.property(fc.string({ maxLength: MAX_LONG_TEXT }), (s) => {
+        expect(capText(s, MAX_LONG_TEXT)).toBe(s);
+      })
+    );
+  });
+
+  it("turns non-strings into an empty string without throwing", () => {
+    fc.assert(
+      fc.property(fc.anything().filter((v) => typeof v !== "string"), (v) => {
+        expect(capText(v, MAX_LONG_TEXT)).toBe("");
       })
     );
   });
@@ -788,6 +722,117 @@ describe("computeDashboardStats — byStage sums to totalGraves", () => {
           const stats = computeDashboardStats(castApps);
 
           expect(stats.rejected + stats.ghosted).toBe(stats.totalGraves);
+        }
+      )
+    );
+  });
+});
+
+// ─── Local calendar dates (display) ───────────────────────────────────────────
+// Run with TZ=America/New_York to catch dates read as UTC midnight,
+// which display one day early west of Greenwich.
+
+describe("parseLocalDate / formatLocalDate", () => {
+  it("round-trips every YYYY-MM-DD string through the local calendar", () => {
+    fc.assert(
+      fc.property(isoDateArb, (dateStr) => {
+        expect(getLocalDateString(parseLocalDate(dateStr))).toBe(dateStr);
+      })
+    );
+  });
+
+  it("displays the same day of the month that was stored", () => {
+    fc.assert(
+      fc.property(isoDateArb, (dateStr) => {
+        const day = String(Number(dateStr.slice(8, 10)));
+        expect(formatLocalDate(dateStr, { day: "numeric" })).toBe(day);
+      })
+    );
+  });
+
+  it("formats a known date in full", () => {
+    expect(formatLocalDate("2026-11-03")).toBe("November 3, 2026");
+  });
+});
+
+describe("daysSince", () => {
+  it("counts whole days between a timestamp and now", () => {
+    fc.assert(
+      fc.property(fc.integer({ min: 0, max: 3650 }), (days) => {
+        const now = Date.UTC(2026, 11, 1, 12);
+        const then = new Date(now - days * 86400000).toISOString();
+        expect(daysSince(then, now)).toBe(days);
+      })
+    );
+  });
+});
+
+// ─── Import checks ───────────────────────────────────────────────────────────
+
+describe("importData — checks every record", () => {
+  it("strips ids so the database can assign new ones", () => {
+    fc.assert(
+      fc.property(
+        fc.array(fc.tuple(baseAppArb, fc.integer({ min: 1 })), { maxLength: 10 }),
+        (pairs) => {
+          const withIds = pairs.map(([app, id]) => ({ ...app, id }));
+          const imported = importData({ applications: withIds });
+          expect(imported).toHaveLength(withIds.length);
+          for (const app of imported) expect(app).not.toHaveProperty("id");
+        }
+      )
+    );
+  });
+
+  it("skips records with a missing or malformed required field, keeps the rest", () => {
+    // Values that are invalid for every required field
+    const anyField = fc.tuple(
+      fc.constantFrom("company", "role", "dateApplied", "stage", "status", "lastUpdated"),
+      fc.constantFrom<unknown>(undefined, null, 42, "")
+    );
+    // A non-empty string is a fine company name, but not a date, stage or status
+    const dateOrEnumField = fc.tuple(
+      fc.constantFrom("dateApplied", "stage", "status", "lastUpdated"),
+      fc.constantFrom<unknown>("not-a-date-or-enum", "2026-13-45")
+    );
+    fc.assert(
+      fc.property(
+        baseAppArb,
+        baseAppArb,
+        fc.oneof(anyField, dateOrEnumField),
+        (good, bad, [field, badValue]) => {
+          const broken = { ...bad, [field]: badValue };
+          const imported = importData({ applications: [good, broken] });
+          expect(imported).toEqual([good]);
+        }
+      )
+    );
+  });
+
+  it("drops a malformed autopsy but keeps the application", () => {
+    fc.assert(
+      fc.property(baseAppArb, (app) => {
+        const [imported] = importData({
+          applications: [{ ...app, autopsy: { causeOfDeath: 7 } }],
+        });
+        expect(imported).toEqual(app);
+        expect(imported).not.toHaveProperty("autopsy");
+      })
+    );
+  });
+
+  it("throws a readable error for anything that isn't an export file", () => {
+    fc.assert(
+      fc.property(
+        fc.oneof(
+          fc.constant(null),
+          fc.integer(),
+          fc.string(),
+          fc.array(fc.anything()),
+          fc.record({ applications: fc.oneof(fc.integer(), fc.string(), fc.constant(null)) })
+        ),
+        (payload) => {
+          expect(() => importData(payload)).toThrow(/applications/);
         }
       )
     );

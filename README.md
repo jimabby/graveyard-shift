@@ -12,7 +12,7 @@ A local-first job-hunt tracker that turns every rejection into a tombstone. Each
 
 ## Prerequisites
 
-- **Node.js** 18 or later
+- **Node.js** 20.9 or later (required by Next.js 16)
 - An **Anthropic API key** — get one at [console.anthropic.com](https://console.anthropic.com)
 
 ---
@@ -21,7 +21,7 @@ A local-first job-hunt tracker that turns every rejection into a tombstone. Each
 
 ```bash
 # 1. Clone the repo
-git clone https://github.com/your-username/graveyard-shift.git
+git clone https://github.com/jimabby/graveyard-shift.git
 cd graveyard-shift
 
 # 2. Install dependencies

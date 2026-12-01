@@ -1,6 +1,7 @@
 "use client";
 
-import type { AppSettings } from "@/lib/types";
+import type { Application, AppSettings } from "@/lib/types";
+import { getLocalDateString, importData as parseImportFile } from "@/lib/types";
 import { SAMPLE_APPLICATIONS } from "@/lib/sampleData";
 import { db } from "@/lib/db";
 
@@ -37,7 +38,7 @@ export function Toolbar({
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `graveyard-shift-${new Date().toISOString().split("T")[0]}.json`;
+    a.download = `graveyard-shift-${getLocalDateString()}.json`;
     a.click();
     URL.revokeObjectURL(url);
   }
@@ -50,24 +51,26 @@ export function Toolbar({
       const file = input.files?.[0];
       if (!file) return;
       try {
-        const text = await file.text();
-        const data = JSON.parse(text);
-        if (!Array.isArray(data.applications)) {
-          alert("Invalid file format — expected { applications: [...] }");
+        const data = JSON.parse(await file.text());
+        // Validates every record and strips ids so Dexie assigns new ones
+        const valid = parseImportFile(data);
+        const skipped = data.applications.length - valid.length;
+        if (valid.length === 0) {
+          alert("No valid applications found in that file. Choose a file exported from Graveyard Shift.");
           return;
         }
         const confirmed = window.confirm(
-          `Import ${data.applications.length} applications? This will ADD to your existing data.`
+          `Import ${valid.length} application${valid.length === 1 ? "" : "s"}?` +
+            (skipped > 0 ? ` ${skipped} damaged record${skipped === 1 ? " was" : "s were"} skipped.` : "") +
+            " They will be ADDED to your existing data."
         );
         if (!confirmed) return;
-        // Strip ids to let Dexie assign new ones
-        const stripped = data.applications.map(
-          ({ id: _id, ...rest }: Application) => rest
-        );
-        await db.applications.bulkAdd(stripped);
+        await db.applications.bulkAdd(valid);
         alert("Import complete!");
       } catch (err) {
-        alert(`Import failed: ${err instanceof Error ? err.message : "unknown error"}`);
+        alert(
+          `The records crumbled to dust: ${err instanceof Error ? err.message : "unknown error"}. Choose a JSON file exported from Graveyard Shift.`
+        );
       }
     };
     input.click();
@@ -87,7 +90,7 @@ export function Toolbar({
       {/* Left: brand */}
       <span
         className="font-spooky text-sm tracking-widest hidden sm:block"
-        style={{ color: "#5858788" }}
+        style={{ color: "#8888a8" }}
       >
         ☽ Graveyard Shift
       </span>
@@ -109,7 +112,7 @@ export function Toolbar({
         {/* Ghost threshold */}
         <label
           className="flex items-center gap-1.5 text-xs cursor-pointer"
-          style={{ color: "#6868888" }}
+          style={{ color: "#8888a8" }}
         >
           <span className="hidden md:inline">👻 Ghost after</span>
           <input
@@ -162,6 +165,3 @@ function ToolbarButton({
     </button>
   );
 }
-
-// Need to import Application type for the import function
-import type { Application } from "@/lib/types";

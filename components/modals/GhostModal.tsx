@@ -2,7 +2,9 @@
 
 import { useState } from "react";
 import { Modal } from "./Modal";
+import { DeleteButton } from "@/components/ui/DeleteButton";
 import type { Application } from "@/lib/types";
+import { daysSince } from "@/lib/types";
 
 interface GhostModalProps {
   application: Application;
@@ -10,6 +12,7 @@ interface GhostModalProps {
   onDraftFollowUp: () => Promise<void>;
   onMarkAlive: () => void;
   onBury: () => void;
+  onDelete?: () => void;
 }
 
 export function GhostModal({
@@ -18,16 +21,13 @@ export function GhostModal({
   onDraftFollowUp,
   onMarkAlive,
   onBury,
+  onDelete,
 }: GhostModalProps) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
 
-  const [daysSilent] = useState(
-    () =>
-      Math.floor(
-        (Date.now() - new Date(application.lastUpdated).getTime()) / 86400000
-      )
-  );
+  const [daysSilent] = useState(() => daysSince(application.lastUpdated));
 
   async function handleDraft() {
     setLoading(true);
@@ -59,13 +59,13 @@ export function GhostModal({
         <p className="text-sm mb-1" style={{ color: "#7888a8" }}>
           {application.company}
         </p>
-        <p className="text-sm" style={{ color: "#6868888" }}>
+        <p className="text-sm" style={{ color: "#8888a8" }}>
           Silent for{" "}
           <span style={{ color: "#a8b8d8" }}>{daysSilent} days</span>
         </p>
         <p
           className="text-xs mt-2 italic max-w-xs mx-auto"
-          style={{ color: "#5868788" }}
+          style={{ color: "#7888a8" }}
         >
           This application has not been updated in a while. It wanders the
           graveyard, neither alive nor dead.
@@ -96,9 +96,11 @@ export function GhostModal({
           <div className="mt-3 flex gap-2 justify-end">
             <button
               onClick={() => {
-                navigator.clipboard.writeText(
-                  application.ghostFollowUpDraft ?? ""
-                );
+                navigator.clipboard
+                  .writeText(application.ghostFollowUpDraft ?? "")
+                  .then(() => setCopyState("copied"))
+                  .catch(() => setCopyState("failed"))
+                  .finally(() => setTimeout(() => setCopyState("idle"), 2500));
               }}
               className="text-xs px-3 py-1.5 rounded transition-colors hover:bg-white/5 focus-visible:ring-2 focus-visible:ring-grave-glow"
               style={{
@@ -106,7 +108,13 @@ export function GhostModal({
                 color: "#8898b8",
               }}
             >
-              📋 Copy
+              <span aria-live="polite">
+                {copyState === "copied"
+                  ? "✓ Copied"
+                  : copyState === "failed"
+                    ? "Copy failed: select the text and copy it"
+                    : "📋 Copy"}
+              </span>
             </button>
             <button
               onClick={handleDraft}
@@ -179,6 +187,14 @@ export function GhostModal({
           🪦 Bury It
         </button>
       </div>
+      {onDelete && (
+        <div className="mt-4 flex justify-center">
+          <DeleteButton
+            label={`${application.role} at ${application.company}`}
+            onDelete={onDelete}
+          />
+        </div>
+      )}
     </Modal>
   );
 }

@@ -1,7 +1,11 @@
 "use client";
 
 import type { Application } from "@/lib/types";
-import { computeDashboardStats, isReadyToResurrect } from "@/lib/types";
+import {
+  computeDashboardStats,
+  formatLocalDate,
+  isReadyToResurrect,
+} from "@/lib/types";
 
 interface DashboardProps {
   applications: Application[];
@@ -81,7 +85,7 @@ export function Dashboard({ applications }: DashboardProps) {
             >
               {item.value}
             </div>
-            <div className="text-xs mt-0.5" style={{ color: "#6868888" }}>
+            <div className="text-xs mt-0.5" style={{ color: "#8888a8" }}>
               {item.label}
             </div>
           </div>
@@ -122,7 +126,7 @@ export function Dashboard({ applications }: DashboardProps) {
                   role="presentation"
                 />
               </div>
-              <span className="text-xs w-6 text-right" style={{ color: "#7868988" }}>
+              <span className="text-xs w-6 text-right" style={{ color: "#8888a8" }}>
                 {count}
               </span>
             </div>
@@ -151,7 +155,7 @@ export function Dashboard({ applications }: DashboardProps) {
               >
                 <span style={{ color: "#6a2020", flexShrink: 0 }}>⚔</span>
                 <span className="flex-1 italic">{wound}</span>
-                <span className="flex-shrink-0" style={{ color: "#6868888" }}>
+                <span className="flex-shrink-0" style={{ color: "#8888a8" }}>
                   ×{count}
                 </span>
               </li>
@@ -182,16 +186,16 @@ export function Dashboard({ applications }: DashboardProps) {
                   </span>
                   <span
                     style={{
-                      color: rdy ? "#9b6dff" : "#6868888",
+                      color: rdy ? "#9b6dff" : "#8888a8",
                       fontWeight: rdy ? "bold" : "normal",
                     }}
                   >
                     {rdy
                       ? "✦ Ready!"
-                      : new Date(a.resurrectionDate!).toLocaleDateString(
-                          "en-US",
-                          { month: "short", day: "numeric" }
-                        )}
+                      : formatLocalDate(a.resurrectionDate!, {
+                          month: "short",
+                          day: "numeric",
+                        })}
                   </span>
                 </li>
               );

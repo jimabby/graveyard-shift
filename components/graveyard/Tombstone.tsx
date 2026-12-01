@@ -2,7 +2,12 @@
 
 import { useState } from "react";
 import type { Application } from "@/lib/types";
-import { isReadyToResurrect, STAGE_TO_TOMBSTONE } from "@/lib/types";
+import {
+  daysSince,
+  formatLocalDate,
+  isReadyToResurrect,
+  STAGE_TO_TOMBSTONE,
+} from "@/lib/types";
 
 interface TombstoneProps {
   application: Application;
@@ -14,12 +19,6 @@ export function Tombstone({ application, onClick }: TombstoneProps) {
     ? STAGE_TO_TOMBSTONE[application.stageOfDeath]
     : "simple";
   const ready = isReadyToResurrect(application);
-  const [daysSilent] = useState(
-    () =>
-      Math.floor(
-        (Date.now() - new Date(application.lastUpdated).getTime()) / 86400000
-      )
-  );
 
   return (
     <button
@@ -48,10 +47,10 @@ export function Tombstone({ application, onClick }: TombstoneProps) {
           {application.dateOfDeath && (
             <div
               className="text-xs mt-1"
-              style={{ color: "#6868788", fontSize: "9px" }}
+              style={{ color: "#a8a8b8", fontSize: "9px" }}
             >
               †{" "}
-              {new Date(application.dateOfDeath).toLocaleDateString("en-US", {
+              {formatLocalDate(application.dateOfDeath, {
                 month: "short",
                 day: "numeric",
                 year: "numeric",
@@ -240,9 +239,8 @@ export function GhostFigure({
   application: Application;
   onClick: () => void;
 }) {
-  const daysSilent = Math.floor(
-    (Date.now() - new Date(application.lastUpdated).getTime()) / 86400000
-  );
+  // Read the clock once per mount: calling Date.now() during render is impure
+  const [daysSilent] = useState(() => daysSince(application.lastUpdated));
 
   return (
     <button
@@ -295,7 +293,7 @@ export function GhostFigure({
         </div>
         <div
           className="text-xs mt-0.5"
-          style={{ color: "#6878988", fontSize: "9px" }}
+          style={{ color: "#7888a8", fontSize: "9px" }}
         >
           👻 {daysSilent}d silent
         </div>

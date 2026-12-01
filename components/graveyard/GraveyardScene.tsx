@@ -2,7 +2,7 @@
 
 import { useLiveQuery } from "dexie-react-hooks";
 import { db } from "@/lib/db";
-import { isGhost } from "@/lib/types";
+import { formatLocalDate, isGhost } from "@/lib/types";
 import type { Application, AppSettings } from "@/lib/types";
 import { Tombstone, GhostFigure } from "./Tombstone";
 import { MoonAndSky } from "./MoonAndSky";
@@ -190,7 +190,7 @@ function StatsBar({
       className="flex justify-center gap-6 px-4 py-2 text-xs"
       role="status"
       aria-label="Application statistics"
-      style={{ color: "#6868888" }}
+      style={{ color: "#8888a8" }}
     >
       <span>
         <span style={{ color: "#f0e8c0" }}>{total}</span> total
@@ -261,9 +261,9 @@ function ActiveRow({
           </span>
           <span
             className="text-xs"
-            style={{ color: "#5868788" }}
+            style={{ color: "#7888a8" }}
           >
-            {new Date(app.dateApplied).toLocaleDateString("en-US", {
+            {formatLocalDate(app.dateApplied, {
               month: "short",
               day: "numeric",
             })}
@@ -282,7 +282,7 @@ function EmptyGraveyard({ onAddNew }: { onAddNew: () => void }) {
       </div>
       <h2
         className="text-2xl font-spooky mb-2"
-        style={{ color: "#6868888" }}
+        style={{ color: "#8888a8" }}
       >
         The graveyard awaits
       </h2>

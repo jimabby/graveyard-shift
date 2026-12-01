@@ -5,6 +5,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { db, getSettings, updateSettings } from "@/lib/db";
 import {
   computeResurrectionDate,
+  daysSince,
   isGhost,
   DEFAULT_SETTINGS,
   getLocalDateString,
@@ -108,19 +109,17 @@ export default function Home() {
       }),
     });
 
-    const data = await res.json();
+    // A platform timeout returns an HTML page, not JSON
+    const data = await res.json().catch(() => ({}));
 
     if (!res.ok || data.error) {
-      const errMsg = data.error ?? "Autopsy request failed";
+      const errMsg =
+        data.error ??
+        "The coroner took too long and left the morgue. Try again in a moment.";
       setModal((prev) =>
         prev.type === "autopsy" ? { ...prev, error: errMsg } : prev
       );
       throw new Error(errMsg);
-    }
-
-    // Clamp epitaph
-    if (data.epitaph && data.epitaph.length > 60) {
-      data.epitaph = data.epitaph.slice(0, 57) + "...";
     }
 
     await db.applications.update(app.id, { autopsy: data });
@@ -140,13 +139,17 @@ export default function Home() {
     setModal({ type: "none" });
   }
 
+  // ── Delete ─────────────────────────────────────────────────────────────────
+
+  async function handleDelete(app: Application) {
+    if (app.id == null) return;
+    await db.applications.delete(app.id);
+    setModal({ type: "none" });
+  }
+
   // ── Ghost actions ──────────────────────────────────────────────────────────
   async function handleDraftFollowUp(app: Application): Promise<void> {
     if (app.id == null) throw new Error("Application has no ID");
-
-    const daysSince = Math.floor(
-      (Date.now() - new Date(app.lastUpdated).getTime()) / 86400000
-    );
 
     const res = await fetch("/api/follow-up", {
       method: "POST",
@@ -155,13 +158,18 @@ export default function Home() {
         role: app.role,
         company: app.company,
         stage: app.stage,
-        daysSince,
+        daysSince: daysSince(app.lastUpdated),
         notes: app.notes,
       }),
     });
 
-    const data = await res.json();
-    if (!res.ok || data.error) throw new Error(data.error ?? "Draft failed");
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || data.error) {
+      throw new Error(
+        data.error ??
+          "The ghost's quill froze mid-sentence. Try drafting again in a moment."
+      );
+    }
 
     await db.applications.update(app.id, { ghostFollowUpDraft: data.draft });
 
@@ -276,6 +284,7 @@ export default function Home() {
           onEdit={() => setModal({ type: "edit", app: modal.app })}
           autopsyError={modal.error}
           onMarkRejected={handleMarkRejected}
+          onDelete={() => handleDelete(modal.app)}
         />
       )}
 
@@ -286,6 +295,7 @@ export default function Home() {
           onDraftFollowUp={() => handleDraftFollowUp(modal.app)}
           onMarkAlive={() => handleMarkAlive(modal.app)}
           onBury={() => handleBuryGhost(modal.app)}
+          onDelete={() => handleDelete(modal.app)}
         />
       )}
 

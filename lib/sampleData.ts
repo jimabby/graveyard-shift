@@ -1,16 +1,16 @@
 import type { Application, AutopsyReport } from "./types";
-import { computeResurrectionDate } from "./types";
+import { computeResurrectionDate, getLocalDateString } from "./types";
 
 const now = new Date();
 const daysAgo = (n: number) => {
   const d = new Date(now);
   d.setDate(d.getDate() - n);
-  return d.toISOString().split("T")[0];
+  return getLocalDateString(d);
 };
 const monthsAgo = (n: number) => {
   const d = new Date(now);
   d.setMonth(d.getMonth() - n);
-  return d.toISOString().split("T")[0];
+  return getLocalDateString(d);
 };
 
 const sampleAutopsy = (
@@ -37,7 +37,7 @@ export const SAMPLE_APPLICATIONS: Omit<Application, "id">[] = [
     dateApplied: monthsAgo(8),
     stage: "Applied",
     status: "Rejected",
-    notes: "Applied through LinkedIn. Auto-rejection within 24 hours.",
+    notes: "Applied through a job board. Auto-rejection within 24 hours.",
     rejectionEmail:
       "Thank you for your interest in Cryptex Ventures. After careful review, we have decided to pursue other candidates whose experience more closely aligns with our current needs.",
     dateOfDeath: monthsAgo(8),
@@ -87,7 +87,7 @@ export const SAMPLE_APPLICATIONS: Omit<Application, "id">[] = [
       ],
       [
         "Ask about compensation range in the first message",
-        "Research salary bands using Levels.fyi and Glassdoor before applying",
+        "Research salary bands on public salary-sharing sites before applying",
       ],
       [
         "Research the company's typical compensation range before every application",
@@ -127,7 +127,7 @@ export const SAMPLE_APPLICATIONS: Omit<Application, "id">[] = [
         "30 minutes a day on graph problems for two weeks changes outcomes",
       ],
       [
-        "Complete 20 graph problems on LeetCode (BFS, DFS, Dijkstra, union-find)",
+        "Complete 20 graph practice problems (BFS, DFS, Dijkstra, union-find)",
         "Practice thinking aloud with a mock interview partner or rubber duck",
         "Build a panic protocol: write down what you know about the problem first",
       ],

@@ -1,3 +1,5 @@
+import { validateAutopsyReport } from "./autopsy";
+
 // ─── Core domain types ───────────────────────────────────────────────────────
 
 export type ApplicationStatus = "Active" | "Rejected" | "Ghosted" | "Offer";
@@ -89,6 +91,28 @@ export function getLocalDateString(date?: Date): string {
   return (date ?? new Date()).toLocaleDateString('en-CA');
 }
 
+/**
+ * Parses a YYYY-MM-DD string as local midnight.
+ * `new Date("2026-11-03")` means UTC midnight, which shows as 2 Nov in the Americas.
+ */
+export function parseLocalDate(dateString: string): Date {
+  const [y, m, d] = dateString.split("-").map(Number);
+  return new Date(y, m - 1, d);
+}
+
+/** Formats a YYYY-MM-DD string for display without shifting it a day */
+export function formatLocalDate(
+  dateString: string,
+  options: Intl.DateTimeFormatOptions = { month: "long", day: "numeric", year: "numeric" }
+): string {
+  return parseLocalDate(dateString).toLocaleDateString("en-US", options);
+}
+
+/** Whole days between an ISO datetime and `now` */
+export function daysSince(isoDateTime: string, now: number = Date.now()): number {
+  return Math.floor((now - new Date(isoDateTime).getTime()) / 86400000);
+}
+
 /** Returns true if status requires a grave (tombstone) */
 export function isGrave(status: ApplicationStatus): boolean {
   return status === "Rejected" || status === "Ghosted";
@@ -108,8 +132,7 @@ export function computeResurrectionDate(
   dateOfDeath: string,
   cooldownMonths: number
 ): string {
-  const [y, m, d] = dateOfDeath.split('-').map(Number);
-  const date = new Date(y, m - 1, d); // local date, no UTC shift
+  const date = parseLocalDate(dateOfDeath); // local date, no UTC shift
   date.setMonth(date.getMonth() + cooldownMonths);
   return getLocalDateString(date);
 }
@@ -118,6 +141,16 @@ export function computeResurrectionDate(
 export function isReadyToResurrect(app: Application): boolean {
   if (!app.resurrectionDate) return false;
   return app.resurrectionDate <= getLocalDateString();
+}
+
+/** Longest free text (notes, rejection email) sent to Claude */
+export const MAX_LONG_TEXT = 5000;
+/** Longest short field (company, role, stage) sent to Claude */
+export const MAX_SHORT_TEXT = 200;
+
+/** Returns `value` as a string of at most `max` characters; non-strings become "" */
+export function capText(value: unknown, max: number): string {
+  return typeof value === "string" ? value.slice(0, max) : "";
 }
 
 /** Clamp epitaph to 60 characters */
@@ -203,8 +236,77 @@ export function exportData(applications: Application[]): ExportPayload {
   return { applications };
 }
 
-export function importData(payload: ExportPayload): Application[] {
-  return payload.applications;
+const STATUSES: ApplicationStatus[] = ["Active", "Rejected", "Ghosted", "Offer"];
+const STAGES = Object.keys(STAGE_TO_TOMBSTONE) as ApplicationStage[];
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+// The read-back check rejects dates like 2026-13-45, which Date would roll over
+const isDateString = (v: unknown): v is string =>
+  typeof v === "string" && DATE_RE.test(v) && getLocalDateString(parseLocalDate(v)) === v;
+const isStage = (v: unknown): v is ApplicationStage =>
+  STAGES.includes(v as ApplicationStage);
+
+/**
+ * Checks one imported record and returns a clean copy without its `id`
+ * (Dexie assigns new ones), or null if a required field is missing or malformed.
+ * Optional fields that are malformed are dropped rather than failing the record.
+ */
+function sanitiseImportedApplication(raw: unknown): Application | null {
+  if (raw === null || typeof raw !== "object") return null;
+  const r = raw as Record<string, unknown>;
+
+  if (typeof r.company !== "string" || r.company.length === 0) return null;
+  if (typeof r.role !== "string" || r.role.length === 0) return null;
+  if (!isDateString(r.dateApplied)) return null;
+  if (!isStage(r.stage)) return null;
+  if (!STATUSES.includes(r.status as ApplicationStatus)) return null;
+  if (typeof r.lastUpdated !== "string" || Number.isNaN(Date.parse(r.lastUpdated))) return null;
+
+  const cooldown =
+    typeof r.cooldownMonths === "number" && r.cooldownMonths >= 0 && r.cooldownMonths <= 24
+      ? r.cooldownMonths
+      : DEFAULT_SETTINGS.defaultCooldownMonths;
+
+  const app: Application = {
+    company: r.company,
+    role: r.role,
+    dateApplied: r.dateApplied,
+    stage: r.stage,
+    status: r.status as ApplicationStatus,
+    notes: typeof r.notes === "string" ? r.notes : "",
+    rejectionEmail: typeof r.rejectionEmail === "string" ? r.rejectionEmail : "",
+    cooldownMonths: cooldown,
+    lastUpdated: r.lastUpdated,
+  };
+
+  if (isDateString(r.dateOfDeath)) app.dateOfDeath = r.dateOfDeath;
+  if (isStage(r.stageOfDeath)) app.stageOfDeath = r.stageOfDeath;
+  if (isDateString(r.resurrectionDate)) app.resurrectionDate = r.resurrectionDate;
+  if (validateAutopsyReport(r.autopsy)) app.autopsy = r.autopsy;
+  if (typeof r.parentGraveId === "number") app.parentGraveId = r.parentGraveId;
+  if (Array.isArray(r.preventionPlanChecklist) && r.preventionPlanChecklist.every((b) => typeof b === "boolean")) {
+    app.preventionPlanChecklist = r.preventionPlanChecklist;
+  }
+  if (typeof r.ghostFollowUpDraft === "string") app.ghostFollowUpDraft = r.ghostFollowUpDraft;
+
+  return app;
+}
+
+/**
+ * Reads an export file's parsed JSON. Throws if it isn't `{ applications: [...] }`;
+ * otherwise returns the valid records (ids removed) and skips the invalid ones.
+ */
+export function importData(payload: unknown): Application[] {
+  if (
+    payload === null ||
+    typeof payload !== "object" ||
+    !Array.isArray((payload as Record<string, unknown>).applications)
+  ) {
+    throw new Error("expected a Graveyard Shift export: { applications: [...] }");
+  }
+  return ((payload as ExportPayload).applications as unknown[])
+    .map(sanitiseImportedApplication)
+    .filter((a): a is Application => a !== null);
 }
 
 // ─── Status-Action pure functions ────────────────────────────────────────────

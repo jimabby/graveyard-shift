@@ -38,7 +38,7 @@ export function ApplicationForm({
   const [company, setCompany] = useState(initial?.company ?? "");
   const [role, setRole] = useState(initial?.role ?? "");
   const [dateApplied, setDateApplied] = useState(
-    initial?.dateApplied ?? new Date().toISOString().split("T")[0]
+    initial?.dateApplied ?? getLocalDateString()
   );
   const [stage, setStage] = useState<ApplicationStage>(
     initial?.stage ?? "Applied"
@@ -328,7 +328,7 @@ function Field({
       </label>
       {children}
       {hint && !error && (
-        <p className="mt-1 text-xs" style={{ color: "#6868888" }}>
+        <p className="mt-1 text-xs" style={{ color: "#8888a8" }}>
           {hint}
         </p>
       )}
@@ -355,7 +355,7 @@ function statusStyle(
   return {
     background: active ? c.bg : "transparent",
     border: `1px solid ${active ? c.border : "rgba(255,255,255,0.1)"}`,
-    color: active ? c.color : "#6868888",
+    color: active ? c.color : "#8888a8",
 
   };
 }
