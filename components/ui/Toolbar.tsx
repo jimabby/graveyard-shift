@@ -5,6 +5,7 @@ import type { AiProvider, Application, AppSettings } from "@/lib/types";
 import { getLocalDateString, importData as parseImportFile } from "@/lib/types";
 import { SAMPLE_APPLICATIONS } from "@/lib/sampleData";
 import { db } from "@/lib/db";
+import { setSoundEnabled } from "@/lib/sound";
 
 interface ToolbarProps {
   settings: AppSettings;
@@ -132,6 +133,18 @@ export function Toolbar({
             label="⚙ Settings"
             expanded={settingsOpen}
             controls={panelId}
+          />
+
+          {/* Music and sound effects: off by default (spooky-ui.md). Switched in
+              the click itself, because browsers only start audio on a gesture. */}
+          <ToolbarButton
+            onClick={() => {
+              const next = !settings.soundEnabled;
+              setSoundEnabled(next);
+              onUpdateSettings({ soundEnabled: next });
+            }}
+            label={settings.soundEnabled ? "🔊 Sound on" : "🔇 Sound off"}
+            pressed={settings.soundEnabled}
           />
 
           {/* Ghost threshold */}
@@ -316,18 +329,21 @@ function ToolbarButton({
   primary,
   expanded,
   controls,
+  pressed,
 }: {
   onClick: () => void;
   label: string;
   primary?: boolean;
   expanded?: boolean;
   controls?: string;
+  pressed?: boolean;
 }) {
   return (
     <button
       onClick={onClick}
       aria-expanded={expanded}
       aria-controls={controls}
+      aria-pressed={pressed}
       className={`text-xs px-3 py-1.5 rounded transition-all duration-150 hover:scale-105 focus-visible:scale-105 focus-visible:ring-2 focus-visible:ring-grave-glow whitespace-nowrap ${
         primary ? "text-grave-lift" : "text-grave-muted"
       }`}

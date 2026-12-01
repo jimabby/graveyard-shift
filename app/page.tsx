@@ -22,6 +22,7 @@ import type {
   ParsedRejection,
 } from "@/lib/types";
 import { validateParsedRejection } from "@/lib/autopsy";
+import { playHeartbeat, playResurrection, setSoundEnabled } from "@/lib/sound";
 
 import { GraveyardScene } from "@/components/graveyard/GraveyardScene";
 import { Toolbar } from "@/components/ui/Toolbar";
@@ -63,6 +64,11 @@ export default function Home() {
   useEffect(() => {
     getSettings().then(setSettings).catch(console.error);
   }, []);
+
+  // A saved "sound on" resumes at the first click or key press (browsers block it before)
+  useEffect(() => {
+    setSoundEnabled(settings.soundEnabled);
+  }, [settings.soundEnabled]);
 
   async function handleUpdateSettings(patch: Partial<AppSettings>) {
     const next = { ...settings, ...patch };
@@ -259,6 +265,7 @@ export default function Home() {
   async function handleMarkAlive(app: Application) {
     if (app.id == null) return;
     await db.applications.update(app.id, buildMarkAlivePatch(app));
+    playHeartbeat(); // it lives
     closeModal();
   }
 
@@ -274,6 +281,7 @@ export default function Home() {
     if (grave.id == null) return;
     const newApp = buildResurrectedApplication(grave, checklist);
     await db.applications.add(newApp as Application);
+    playResurrection();
     closeModal();
   }
 

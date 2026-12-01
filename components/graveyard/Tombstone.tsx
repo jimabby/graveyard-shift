@@ -1,10 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import type { Application } from "@/lib/types";
+import type { Application, Weathering } from "@/lib/types";
 import {
   daysSince,
   formatLocalDate,
+  ghostPresence,
+  graveTilt,
+  graveWeathering,
   isReadyToResurrect,
   STAGE_TO_TOMBSTONE,
 } from "@/lib/types";
@@ -19,56 +22,68 @@ export function tombstoneAriaLabel(app: Application): string {
 
 interface TombstoneProps {
   application: Application;
+  /** Today's local date (YYYY-MM-DD), for weathering */
+  today: string;
   onClick: () => void;
 }
 
-export function Tombstone({ application, onClick }: TombstoneProps) {
+export function Tombstone({ application, today, onClick }: TombstoneProps) {
   const style = application.stageOfDeath
     ? STAGE_TO_TOMBSTONE[application.stageOfDeath]
     : "simple";
   const ready = isReadyToResurrect(application);
+  const weathering = graveWeathering(application.dateOfDeath, today);
+  const tilt = graveTilt(application.id, weathering);
 
   return (
     <button
       onClick={onClick}
       className={`
         relative group cursor-pointer transition-transform duration-200
-        hover:scale-105 focus-visible:scale-105
-        ${ready ? "animate-grave-glow" : ""}
+        hover:scale-105 focus-visible:scale-105 pb-5
+        ${ready ? "animate-grave-glow rounded-t-lg" : ""}
       `}
       aria-label={tombstoneAriaLabel(application)}
     >
-      <TombstoneShape style={style} ready={ready}>
-        {/* Tombstone text: only fog and label reach 4.5:1 on the stone */}
-        <div className="text-center px-2 py-1 break-words">
-          <div className="text-xs font-spooky tracking-wide text-grave-fog">
-            {application.company}
-          </div>
-          <div className="text-xs mt-0.5 italic text-grave-label">
-            {application.role}
-          </div>
-          {application.dateOfDeath && (
-            <div className="text-xs mt-1 text-grave-label">
-              †{" "}
-              {formatLocalDate(application.dateOfDeath, {
-                month: "short",
-                day: "numeric",
-                year: "numeric",
-              })}
+      <div className="relative" style={{ transform: `rotate(${tilt}deg)`, transformOrigin: "50% 100%" }}>
+        <TombstoneShape style={style} ready={ready} weathering={weathering}>
+          {/* Tombstone text: only fog and label reach 4.5:1 on the stone */}
+          <div className="relative z-10 text-center px-2 py-1 break-words">
+            <div className="text-xs font-spooky tracking-wide text-grave-fog">
+              {application.company}
             </div>
-          )}
-          {application.autopsy?.epitaph && (
-            <div className="text-xs mt-1 italic leading-snug font-body text-grave-label">
-              &ldquo;{application.autopsy.epitaph}&rdquo;
+            <div className="text-xs mt-0.5 italic text-grave-label">
+              {application.role}
             </div>
-          )}
-        </div>
-      </TombstoneShape>
+            {application.dateOfDeath && (
+              <div className="text-xs mt-1 text-grave-label">
+                †{" "}
+                {formatLocalDate(application.dateOfDeath, {
+                  month: "short",
+                  day: "numeric",
+                  year: "numeric",
+                })}
+              </div>
+            )}
+            {application.autopsy?.epitaph && (
+              <div className="text-xs mt-1 italic leading-snug font-body text-grave-label">
+                &ldquo;{application.autopsy.epitaph}&rdquo;
+              </div>
+            )}
+          </div>
+        </TombstoneShape>
+      </div>
 
-      {/* Resurrection indicator; the button's label already says so */}
+      {/* The plot of earth the stone stands in: a fresh mound, or settled ground */}
+      <GravePlot weathering={weathering} />
+
+      {/* Ready to resurrect: a hand claws its way out beside the stone */}
+      {ready && <RisingHand />}
+
+      {/* Resurrection label; the button's own label already says so */}
       {ready && (
         <div
-          className="absolute -bottom-6 left-1/2 -translate-x-1/2 whitespace-nowrap text-xs font-spooky text-grave-glow"
+          className="absolute -bottom-5 left-1/2 -translate-x-1/2 whitespace-nowrap text-xs font-spooky text-grave-glow"
           aria-hidden="true"
         >
           ✦ Rise ✦
@@ -78,15 +93,97 @@ export function Tombstone({ application, onClick }: TombstoneProps) {
   );
 }
 
+/** Fresh graves get a raw mound of turned earth; older ones sit in grassy, settled soil */
+function GravePlot({ weathering }: { weathering: Weathering }) {
+  if (weathering === "fresh") {
+    return (
+      // A raw heap of turned earth; it rises only a few pixels over the stone's base
+      <svg
+        aria-hidden="true"
+        className="absolute bottom-0 left-1/2 -translate-x-1/2 w-[130%] h-7"
+        viewBox="0 0 120 28"
+        preserveAspectRatio="none"
+      >
+        <path d="M0 28 Q 10 8 34 6 Q 60 2 86 6 Q 110 8 120 28 Z" fill="#3a2718" />
+        <path d="M6 28 Q 18 12 40 10 Q 60 7 80 10 Q 102 12 114 28 Z" fill="#4d3420" />
+        <path d="M14 28 Q 30 16 60 14 Q 90 16 106 28 Z" fill="#5e4027" />
+        <circle cx="24" cy="15" r="2.8" fill="#6b4a2e" />
+        <circle cx="47" cy="10" r="2.2" fill="#6b4a2e" />
+        <circle cx="72" cy="11" r="2.6" fill="#6b4a2e" />
+        <circle cx="96" cy="16" r="2" fill="#6b4a2e" />
+        <circle cx="60" cy="19" r="1.6" fill="#2a1c10" />
+      </svg>
+    );
+  }
+  return (
+    <svg
+      aria-hidden="true"
+      className="absolute bottom-0 left-1/2 -translate-x-1/2 w-[120%] h-4"
+      viewBox="0 0 120 16"
+      preserveAspectRatio="none"
+    >
+      <ellipse cx="60" cy="12" rx="60" ry="6" fill="#16110c" />
+      {/* Grass tufts; thicker on ancient graves */}
+      {[8, 22, 41, 63, 84, 101, 114].map((x, i) =>
+        weathering === "ancient" || i % 2 === 0 ? (
+          <path
+            key={x}
+            d={`M${x} 13 l-2 -7 M${x} 13 l1 -8 M${x} 13 l3 -6`}
+            stroke={weathering === "ancient" ? "#2f5a35" : "#24402a"}
+            strokeWidth="1.2"
+            strokeLinecap="round"
+          />
+        ) : null
+      )}
+    </svg>
+  );
+}
+
+/** A skeletal hand clawing up out of the soil */
+function RisingHand() {
+  return (
+    <div
+      aria-hidden="true"
+      className="absolute -right-10 bottom-2 w-11 h-16 overflow-hidden pointer-events-none"
+    >
+      <svg
+        viewBox="0 0 40 60"
+        className="absolute inset-0 w-full h-full animate-claw"
+        style={{ transformOrigin: "50% 100%", filter: "drop-shadow(0 0 5px #b48cffaa)" }}
+      >
+        <g stroke="#1a1410" strokeWidth="4.4" strokeLinecap="round" fill="none">
+          <path d="M16 60 L16 38 M23 60 L23 38" />
+          <path d="M14 33 L9 20 L6 12 L7 7 M17 31 L15 16 L14 8 L15 3 M21 31 L22 15 L24 8 L23 4 M25 32 L29 19 L32 13 L33 9 M13 35 L6 30 L2 25" />
+        </g>
+        <g stroke="#e6ddc4" strokeWidth="2.4" strokeLinecap="round" fill="none">
+          <path d="M16 60 L16 38 M23 60 L23 38" />
+          <path d="M14 33 L9 20 L6 12 L7 7 M17 31 L15 16 L14 8 L15 3 M21 31 L22 15 L24 8 L23 4 M25 32 L29 19 L32 13 L33 9 M13 35 L6 30 L2 25" />
+        </g>
+        <ellipse cx="19.5" cy="34" rx="8" ry="4" fill="#e6ddc4" stroke="#1a1410" strokeWidth="1" />
+        {[[9, 20], [15, 16], [22, 15], [29, 19], [6, 12], [14, 8], [24, 8], [32, 13], [6, 30]].map(
+          ([cx, cy]) => (
+            <circle key={`${cx}-${cy}`} cx={cx} cy={cy} r="1.5" fill="#f4eedc" />
+          )
+        )}
+      </svg>
+      {/* The soil it breaks through */}
+      <svg viewBox="0 0 40 10" className="absolute bottom-0 left-0 w-full h-3" preserveAspectRatio="none">
+        <path d="M0 10 Q 6 1 14 4 Q 20 0 27 3 Q 34 1 40 10 Z" fill="#2e2016" />
+      </svg>
+    </div>
+  );
+}
+
 interface TombstoneShapeProps {
   style: "simple" | "cross" | "obelisk" | "ornate";
   ready: boolean;
+  weathering: Weathering;
   children: React.ReactNode;
 }
 
 // Shapes grow to fit their text (a minimum width, wrapping past a maximum)
 // instead of truncating long company names.
-function TombstoneShape({ style, ready, children }: TombstoneShapeProps) {
+function TombstoneShape({ style, ready, weathering, children }: TombstoneShapeProps) {
   const baseStyle: React.CSSProperties = {
     background: ready
       ? "linear-gradient(to bottom, #2a2a4e, #1a1a3e)"
@@ -96,13 +193,15 @@ function TombstoneShape({ style, ready, children }: TombstoneShapeProps) {
       ? "0 0 15px #9b6dff44, 0 0 30px #9b6dff22, inset 0 0 10px #9b6dff11"
       : "0 4px 12px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,255,255,0.05)",
   };
+  const weather = <Weather weathering={weathering} />;
 
   if (style === "simple") {
     return (
       <div
-        className="relative min-w-24 max-w-44 flex flex-col"
+        className="relative min-w-24 max-w-44 flex flex-col overflow-hidden"
         style={{ ...baseStyle, borderRadius: "50% 50% 4px 4px / 20px 20px 4px 4px" }}
       >
+        {weather}
         <div style={{ padding: "12px 4px 8px" }}>{children}</div>
       </div>
     );
@@ -123,9 +222,10 @@ function TombstoneShape({ style, ready, children }: TombstoneShapeProps) {
           />
         </div>
         <div
-          className="w-full -mt-0.5"
+          className="relative w-full -mt-0.5 overflow-hidden"
           style={{ ...baseStyle, borderRadius: "4px", padding: "8px 4px" }}
         >
+          {weather}
           {children}
         </div>
       </div>
@@ -157,9 +257,10 @@ function TombstoneShape({ style, ready, children }: TombstoneShapeProps) {
           }}
         />
         <div
-          className="w-full flex items-center justify-center"
+          className="relative w-full flex items-center justify-center overflow-hidden"
           style={{ ...baseStyle, minHeight: "80px", borderRadius: "0 0 2px 2px" }}
         >
+          {weather}
           <div className="text-center px-1">{children}</div>
         </div>
       </div>
@@ -177,6 +278,9 @@ function TombstoneShape({ style, ready, children }: TombstoneShapeProps) {
         borderStyle: "double",
       }}
     >
+      <div className="absolute inset-0 overflow-hidden" style={{ borderRadius: "inherit" }}>
+        {weather}
+      </div>
       <div
         className={`absolute -top-2 left-1/2 -translate-x-1/2 text-sm ${ready ? "text-grave-glow" : "text-grave-dim"}`}
         aria-hidden="true"
@@ -200,15 +304,60 @@ function TombstoneShape({ style, ready, children }: TombstoneShapeProps) {
   );
 }
 
+/**
+ * Age marks on the stone, kept to the edges so text stays readable:
+ * settled graves are cracked; ancient ones are cracked deeper and mossy.
+ */
+function Weather({ weathering }: { weathering: Weathering }) {
+  if (weathering === "fresh") return null;
+  return (
+    <svg
+      aria-hidden="true"
+      className="absolute inset-0 w-full h-full pointer-events-none"
+      viewBox="0 0 100 100"
+      preserveAspectRatio="none"
+    >
+      <path
+        d="M100 8 L88 16 L91 24 L80 33"
+        stroke="#0b0b14"
+        strokeWidth={weathering === "ancient" ? 1.6 : 1}
+        fill="none"
+        opacity="0.8"
+        vectorEffect="non-scaling-stroke"
+      />
+      {weathering === "ancient" && (
+        <>
+          <path
+            d="M0 70 L9 76 L6 84 L14 92"
+            stroke="#0b0b14"
+            strokeWidth="1.4"
+            fill="none"
+            opacity="0.75"
+            vectorEffect="non-scaling-stroke"
+          />
+          {/* Moss creeping up from the base and over a shoulder */}
+          <ellipse cx="18" cy="102" rx="26" ry="9" fill="#2d5a3d" opacity="0.55" />
+          <ellipse cx="80" cy="103" rx="24" ry="7" fill="#2d5a3d" opacity="0.45" />
+          <ellipse cx="4" cy="22" rx="8" ry="12" fill="#2d5a3d" opacity="0.35" />
+        </>
+      )}
+    </svg>
+  );
+}
+
 export function GhostFigure({
   application,
+  ghostThresholdDays,
   onClick,
 }: {
   application: Application;
+  ghostThresholdDays: number;
   onClick: () => void;
 }) {
   // Read the clock once per mount: calling Date.now() during render is impure
   const [daysSilent] = useState(() => daysSince(application.lastUpdated));
+  // Fades the longer it is silent; red eyes at twice the ghost threshold
+  const { opacity, redEyes } = ghostPresence(daysSilent, ghostThresholdDays);
 
   return (
     <button
@@ -225,6 +374,7 @@ export function GhostFigure({
             xmlns="http://www.w3.org/2000/svg"
             className="w-full h-full"
             aria-hidden="true"
+            style={{ opacity }}
           >
             <defs>
               <radialGradient id={`ghost-glow-${application.id}`} cx="50%" cy="40%" r="50%">
@@ -238,12 +388,34 @@ export function GhostFigure({
               fill={`url(#ghost-glow-${application.id})`}
               opacity="0.85"
             />
-            {/* Eyes */}
-            <ellipse cx="24" cy="30" rx="4" ry="5" fill="#1a1a2e" opacity="0.8" />
-            <ellipse cx="40" cy="30" rx="4" ry="5" fill="#1a1a2e" opacity="0.8" />
+            {/* Eyes: hollow, or burning red when long overdue */}
+            <ellipse
+              cx="24"
+              cy="30"
+              rx="4"
+              ry="5"
+              fill={redEyes ? "#ff2a1a" : "#1a1a2e"}
+              opacity={redEyes ? 1 : 0.8}
+              style={redEyes ? { filter: "drop-shadow(0 0 3px #ff2a1a)" } : undefined}
+            />
+            <ellipse
+              cx="40"
+              cy="30"
+              rx="4"
+              ry="5"
+              fill={redEyes ? "#ff2a1a" : "#1a1a2e"}
+              opacity={redEyes ? 1 : 0.8}
+              style={redEyes ? { filter: "drop-shadow(0 0 3px #ff2a1a)" } : undefined}
+            />
+            {/* Mouth: an open wail */}
+            <ellipse cx="32" cy="44" rx="3.5" ry={redEyes ? 6 : 4} fill="#1a1a2e" opacity="0.7" />
             {/* Eye shine */}
-            <circle cx="25.5" cy="28.5" r="1.5" fill="white" opacity="0.6" />
-            <circle cx="41.5" cy="28.5" r="1.5" fill="white" opacity="0.6" />
+            {!redEyes && (
+              <>
+                <circle cx="25.5" cy="28.5" r="1.5" fill="white" opacity="0.6" />
+                <circle cx="41.5" cy="28.5" r="1.5" fill="white" opacity="0.6" />
+              </>
+            )}
           </svg>
         </div>
 

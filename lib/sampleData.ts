@@ -69,14 +69,14 @@ export const SAMPLE_APPLICATIONS: Omit<Application, "id">[] = [
   {
     company: "Phantom Analytics",
     role: "Data Scientist",
-    dateApplied: monthsAgo(5),
+    dateApplied: daysAgo(50),
     stage: "Recruiter screen",
     status: "Rejected",
     notes:
       "Good call with recruiter. She seemed excited about my background but then went silent. Eventually sent a form rejection.",
     rejectionEmail:
       "Hi, we appreciate the time you took to speak with us. Unfortunately, we've decided to move forward with candidates whose experience more closely matches our current priorities. We wish you the best.",
-    dateOfDeath: monthsAgo(4),
+    dateOfDeath: daysAgo(24),
     stageOfDeath: "Recruiter screen",
     autopsy: sampleAutopsy(
       "Candidate was eliminated after the recruiter screen due to a compensation misalignment discovered late.",
@@ -97,22 +97,22 @@ export const SAMPLE_APPLICATIONS: Omit<Application, "id">[] = [
       "Felled by a number neither party dared speak first."
     ),
     cooldownMonths: 6,
-    resurrectionDate: computeResurrectionDate(monthsAgo(4), 6),
-    lastUpdated: monthsAgo(4),
+    resurrectionDate: computeResurrectionDate(daysAgo(24), 6),
+    lastUpdated: daysAgo(24),
   },
 
   // ── Rejected at Technical interview ──────────────────────────────
   {
     company: "Wraithware Corp",
     role: "Staff Software Engineer",
-    dateApplied: monthsAgo(3),
+    dateApplied: daysAgo(40),
     stage: "Technical interview",
     status: "Rejected",
     notes:
       "Two coding rounds. Bombed the second one — a graph problem I blanked on. Feedback said 'struggled with algorithmic complexity'.",
     rejectionEmail:
       "Thank you for the time you invested in our interview process. After reviewing feedback from the team, we have decided not to continue with your candidacy at this time. We were impressed with your system design but had concerns about algorithmic problem solving.",
-    dateOfDeath: monthsAgo(2),
+    dateOfDeath: daysAgo(9),
     stageOfDeath: "Technical interview",
     autopsy: sampleAutopsy(
       "Candidate expired mid-algorithm when confronted with a weighted graph traversal of unusual disposition.",
@@ -134,8 +134,8 @@ export const SAMPLE_APPLICATIONS: Omit<Application, "id">[] = [
       "Gone quiet before the graph could be traversed."
     ),
     cooldownMonths: 6,
-    resurrectionDate: computeResurrectionDate(monthsAgo(2), 6),
-    lastUpdated: monthsAgo(2),
+    resurrectionDate: computeResurrectionDate(daysAgo(9), 6),
+    lastUpdated: daysAgo(9),
   },
 
   // ── Rejected at Final round ───────────────────────────────────────
@@ -183,9 +183,9 @@ export const SAMPLE_APPLICATIONS: Omit<Application, "id">[] = [
     stage: "Recruiter screen",
     status: "Ghosted",
     notes:
-      "Recruiter was enthusiastic. Said she'd get back to me in a week. 45 days of silence.",
+      "Recruiter was enthusiastic. Said she would get back to me in a week. Forty days of silence, so I buried it.",
     rejectionEmail: "",
-    dateOfDeath: daysAgo(35),
+    dateOfDeath: daysAgo(4),
     stageOfDeath: "Recruiter screen",
     autopsy: sampleAutopsy(
       "Application wandered into the void, unanswered, until silence became the only answer.",
@@ -203,22 +203,22 @@ export const SAMPLE_APPLICATIONS: Omit<Application, "id">[] = [
       "Awaited a reply that the fog had already swallowed."
     ),
     cooldownMonths: 6,
-    resurrectionDate: computeResurrectionDate(daysAgo(35), 6),
-    lastUpdated: daysAgo(45),
+    resurrectionDate: computeResurrectionDate(daysAgo(4), 6),
+    lastUpdated: daysAgo(4),
   },
 
   // ── Active, wandering ghost ───────────────────────────────────────
   {
     company: "Revenant Technologies",
     role: "Frontend Engineer",
-    dateApplied: daysAgo(38),
+    dateApplied: daysAgo(70),
     stage: "Technical interview",
     status: "Active",
     notes:
-      "Technical screen went well. They said next steps would be shared within 2 weeks. No word since.",
+      "Technical screen went well. They said next steps would be shared within 2 weeks. Nine weeks later, nothing.",
     rejectionEmail: "",
     cooldownMonths: 6,
-    lastUpdated: daysAgo(38),
+    lastUpdated: daysAgo(64),
   },
 
   // ── Active, recent ────────────────────────────────────────────────

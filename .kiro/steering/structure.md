@@ -27,8 +27,9 @@ graveyard-shift/
 │   │   ├── RejectionIntakeModal.tsx # Paste a rejection email → match or prefilled form
 │   │   └── ResurrectionModal.tsx    # Confirm resurrection + checklist
 │   └── ui/
-│       ├── Toolbar.tsx         # Top bar: actions, ghost threshold, ⚙ AI settings panel
-│       └── DeleteButton.tsx    # Two-step delete confirmation button
+│       ├── Toolbar.tsx         # Top bar: actions, sound toggle, ghost threshold, ⚙ AI settings panel
+│       ├── DeleteButton.tsx    # Two-step delete confirmation button
+│       └── Flatline.tsx        # ECG trace shown while the coroner examines
 │
 ├── lib/
 │   ├── types.ts                # All domain types, constants, and pure helpers
@@ -36,6 +37,7 @@ graveyard-shift/
 │   ├── autopsy.ts              # Tool schemas and validators: autopsy report, parsed rejection
 │   ├── aiProvider.ts           # callAi: the only code that talks to Anthropic / OpenAI / Gemini / DeepSeek
 │   ├── apiHelpers.ts           # missingKeyResponse, coronerErrorResponse, userKeyFrom, providerFrom
+│   ├── sound.ts                # Synthesised music and event sounds (Web Audio, off by default)
 │   └── sampleData.ts           # Demo data (fictional companies only)
 │
 ├── __tests__/

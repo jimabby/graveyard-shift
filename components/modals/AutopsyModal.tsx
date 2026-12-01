@@ -3,6 +3,7 @@
 import { useId, useState } from "react";
 import { Modal } from "./Modal";
 import { DeleteButton } from "@/components/ui/DeleteButton";
+import { Flatline } from "@/components/ui/Flatline";
 import type { Application, AutopsyReport } from "@/lib/types";
 import { isReadyToResurrect, getLocalDateString, formatLocalDate } from "@/lib/types";
 
@@ -97,6 +98,8 @@ export function AutopsyModal({
             <AutopsyReport
               report={application.autopsy}
               stageOfDeath={application.stageOfDeath}
+              status={application.status}
+              caseNumber={application.id}
             />
           ) : (
             <div className="text-center py-8">
@@ -132,6 +135,7 @@ export function AutopsyModal({
               >
                 {loading ? "⏳ The coroner examines…" : "☠ Request Autopsy"}
               </button>
+              {loading && <Flatline />}
             </div>
           )}
 
@@ -159,6 +163,11 @@ export function AutopsyModal({
               >
                 {loading ? "⏳ Examining…" : "🔄 Re-request autopsy"}
               </button>
+            </div>
+          )}
+          {application.autopsy && loading && (
+            <div className="flex justify-center">
+              <Flatline />
             </div>
           )}
 
@@ -285,9 +294,13 @@ export function AutopsyModal({
 function AutopsyReport({
   report,
   stageOfDeath,
+  status,
+  caseNumber,
 }: {
   report: AutopsyReport;
   stageOfDeath?: string;
+  status: string;
+  caseNumber?: number;
 }) {
   return (
     <div
@@ -297,7 +310,12 @@ function AutopsyReport({
     >
       {/* Header */}
       <div className="text-center mb-4 pb-3" style={{ borderBottom: "2px solid rgba(0,0,0,0.15)" }}>
-        <div className="text-xs tracking-widest uppercase opacity-60">
+        {caseNumber !== undefined && (
+          <div className="text-xs tracking-widest opacity-70">
+            CASE No. {String(caseNumber).padStart(4, "0")}
+          </div>
+        )}
+        <div className="text-xs tracking-widest uppercase opacity-70">
           Office of the Coroner — Dr. Cornelius Grimsby
         </div>
         <div className="font-bold text-base mt-1 tracking-wide">
@@ -373,8 +391,20 @@ function AutopsyReport({
         </Section>
       )}
 
-      <div className="text-right text-xs opacity-50 mt-4 italic">
-        — Dr. C. Grimsby, Coroner
+      {/* The status, rubber-stamped in red, beside the coroner's signature */}
+      <div className="flex items-end justify-between gap-4 mt-5">
+        <div
+          className="px-3 py-1 text-xs font-bold uppercase tracking-widest"
+          style={{
+            color: "#8b1a1a",
+            border: "3px double #8b1a1a",
+            transform: "rotate(-7deg)",
+            opacity: 0.88,
+          }}
+        >
+          {status === "Ghosted" ? "Missing — presumed dead" : "Deceased"}
+        </div>
+        <div className="text-right text-xs opacity-70 italic">— Dr. C. Grimsby, Coroner</div>
       </div>
     </div>
   );

@@ -46,6 +46,10 @@ const config: Config = {
         "grave-glow": "graveGlow 2s ease-in-out infinite alternate",
         "moon-pulse": "moonPulse 8s ease-in-out infinite alternate",
         "flicker": "flicker 3s linear infinite",
+        // Omens (spooky-ui.md): all stop under prefers-reduced-motion (globals.css)
+        "claw": "claw 4.5s ease-in-out infinite",
+        "lightning": "lightning 1.2s ease-out 1",
+        "ecg": "ecg 1.8s linear infinite",
       },
       keyframes: {
         fogDrift: {
@@ -74,6 +78,27 @@ const config: Config = {
           "97%": { opacity: "1" },
           "98%": { opacity: "0.6" },
           "99%": { opacity: "1" },
+        },
+        // A hand clawing up out of the earth, resting between attempts
+        claw: {
+          "0%, 50%, 100%": { transform: "translateY(9px) rotate(-5deg)" },
+          "66%": { transform: "translateY(0) rotate(4deg)" },
+          "76%": { transform: "translateY(3px) rotate(-3deg)" },
+          "86%": { transform: "translateY(1px) rotate(2deg)" },
+        },
+        // One lightning strike: flash, flicker, darkness
+        lightning: {
+          "0%": { opacity: "0" },
+          "4%": { opacity: "1" },
+          "9%": { opacity: "0.15" },
+          "14%": { opacity: "0.85" },
+          "40%": { opacity: "0" },
+          "100%": { opacity: "0" },
+        },
+        // An ECG trace drawing across: the coroner at work
+        ecg: {
+          "0%": { strokeDashoffset: "240" },
+          "100%": { strokeDashoffset: "0" },
         },
       },
       backgroundImage: {

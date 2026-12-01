@@ -124,11 +124,14 @@ export function isGrave(status: ApplicationStatus): boolean {
 }
 
 /** Returns true if the application is a wandering ghost */
-export function isGhost(app: Application, ghostThresholdDays: number): boolean {
+export function isGhost(
+  app: Application,
+  ghostThresholdDays: number,
+  now: number = Date.now()
+): boolean {
   if (app.status !== "Active") return false;
   const lastUpdated = new Date(app.lastUpdated);
-  const now = new Date();
-  const daysSince = (now.getTime() - lastUpdated.getTime()) / (1000 * 60 * 60 * 24);
+  const daysSince = (now - lastUpdated.getTime()) / (1000 * 60 * 60 * 24);
   return daysSince >= ghostThresholdDays;
 }
 
@@ -513,4 +516,84 @@ export function parseModelJson(text: string): unknown {
     if (inner.ok) return inner.value;
   }
   return null;
+}
+
+// ─── Omens: what the scene's atmosphere says about the data ──────────────────
+// Every haunting effect in the graveyard maps to a fact (spooky-ui.md,
+// "What each element means"). These pure functions decide them.
+
+export type MoonPhase = "pale" | "ominous" | "blood";
+
+export interface Omens {
+  /** Graves whose date of death falls in the last 30 days */
+  recentDeaths: number;
+  /** Active applications silent for at least the ghost threshold */
+  ghosts: number;
+  /** pale: no deaths in 30 days; ominous: 1–2; blood: 3 or more */
+  moon: MoonPhase;
+  /** 0.3–1: fog thickens with each ghost, full at 3 */
+  fog: number;
+  /** 0.2–0.7: darkness at the screen's edges = share of applications that died */
+  gloom: number;
+}
+
+export function computeOmens(
+  applications: Application[],
+  ghostThresholdDays: number,
+  today: string,
+  now: number = Date.now()
+): Omens {
+  const cutoffDate = parseLocalDate(today);
+  cutoffDate.setDate(cutoffDate.getDate() - 30);
+  const cutoff = getLocalDateString(cutoffDate);
+
+  const graves = applications.filter((a) => isGrave(a.status));
+  const recentDeaths = graves.filter(
+    (a) => a.dateOfDeath !== undefined && a.dateOfDeath > cutoff && a.dateOfDeath <= today
+  ).length;
+  const ghosts = applications.filter((a) => isGhost(a, ghostThresholdDays, now)).length;
+
+  return {
+    recentDeaths,
+    ghosts,
+    moon: recentDeaths >= 3 ? "blood" : recentDeaths >= 1 ? "ominous" : "pale",
+    fog: 0.3 + (0.7 * Math.min(ghosts, 3)) / 3,
+    gloom: applications.length === 0 ? 0.2 : 0.2 + (0.5 * graves.length) / applications.length,
+  };
+}
+
+export type Weathering = "fresh" | "settled" | "ancient";
+
+/** How a grave has weathered: fresh earth under 14 days, cracks after that, moss after 180 */
+export function graveWeathering(dateOfDeath: string | undefined, today: string): Weathering {
+  if (!dateOfDeath) return "settled";
+  const days = Math.round(
+    (parseLocalDate(today).getTime() - parseLocalDate(dateOfDeath).getTime()) / 86400000
+  );
+  if (days < 14) return "fresh";
+  if (days < 180) return "settled";
+  return "ancient";
+}
+
+/** A grave's lean in degrees: none when fresh, slight when settled, up to 2.4° when ancient */
+export function graveTilt(id: number | undefined, weathering: Weathering): number {
+  if (weathering === "fresh") return 0;
+  const lean = (((id ?? 0) * 37) % 7) - 3; // -3..3, stable per grave
+  return weathering === "ancient" ? lean * 0.8 : lean * 0.4;
+}
+
+/**
+ * How present a ghost is: it fades from 0.95 at the threshold to 0.45 at three
+ * times the threshold, and its eyes turn red at twice the threshold.
+ */
+export function ghostPresence(
+  daysSilent: number,
+  ghostThresholdDays: number
+): { opacity: number; redEyes: boolean } {
+  const threshold = Math.max(1, ghostThresholdDays);
+  const overdue = Math.max(0, daysSilent / threshold - 1);
+  return {
+    opacity: Math.max(0.45, 0.95 - 0.25 * overdue),
+    redEyes: daysSilent >= 2 * threshold,
+  };
 }

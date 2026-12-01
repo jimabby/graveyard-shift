@@ -1,6 +1,45 @@
 "use client";
 
-export function MoonAndSky() {
+import { useSyncExternalStore } from "react";
+import type { MoonPhase, Omens } from "@/lib/types";
+
+/** The moon's look per phase: pale (no deaths in 30 days), ominous (1–2), blood (3+) */
+const MOON: Record<MoonPhase, { surface: string; glow: string; sky: string | null }> = {
+  pale: {
+    surface: "radial-gradient(circle at 35% 35%, #fffff0, #f0e8c0 50%, #d4c890)",
+    glow: "0 0 30px #f0e8c066, 0 0 60px #f0e8c033, 0 0 100px #f0e8c011",
+    sky: null,
+  },
+  ominous: {
+    surface: "radial-gradient(circle at 35% 35%, #fff2dc, #e8b46c 50%, #a8682c)",
+    glow: "0 0 30px #e8a05877, 0 0 70px #c8783a44, 0 0 120px #a0502a22",
+    sky: "radial-gradient(circle at 85% 12%, rgba(168,96,40,0.16), transparent 45%)",
+  },
+  blood: {
+    surface: "radial-gradient(circle at 35% 35%, #ffb4a0, #c8382a 50%, #5a0e0e)",
+    glow: "0 0 34px #d0302a99, 0 0 80px #a0181877, 0 0 150px #80101044",
+    sky: "radial-gradient(circle at 85% 12%, rgba(150,16,16,0.32), transparent 50%)",
+  },
+};
+
+const reducedMotionQuery = "(prefers-reduced-motion: reduce)";
+function subscribeReducedMotion(onChange: () => void) {
+  const mq = window.matchMedia(reducedMotionQuery);
+  mq.addEventListener("change", onChange);
+  return () => mq.removeEventListener("change", onChange);
+}
+const prefersReducedMotion = () => window.matchMedia(reducedMotionQuery).matches;
+
+interface MoonAndSkyProps {
+  omens: Omens;
+  /** Increments when a new grave appears; each new value strikes lightning once */
+  strike: number;
+}
+
+export function MoonAndSky({ omens, strike }: MoonAndSkyProps) {
+  const moon = MOON[omens.moon];
+  const reducedMotion = useSyncExternalStore(subscribeReducedMotion, prefersReducedMotion, () => true);
+
   return (
     <div
       className="fixed inset-0 pointer-events-none overflow-hidden"
@@ -9,19 +48,19 @@ export function MoonAndSky() {
       {/* Night sky gradient */}
       <div className="absolute inset-0 bg-night-sky" />
 
+      {/* The moon tints the sky around it as deaths mount */}
+      {moon.sky && (
+        <div className="absolute inset-0 transition-opacity duration-1000" style={{ background: moon.sky }} />
+      )}
+
       {/* Stars */}
       <Stars />
 
       {/* Moon */}
       <div className="absolute top-12 right-16 md:top-16 md:right-24 animate-moon-pulse">
         <div
-          className="relative w-20 h-20 md:w-28 md:h-28 rounded-full"
-          style={{
-            background:
-              "radial-gradient(circle at 35% 35%, #fffff0, #f0e8c0 50%, #d4c890)",
-            boxShadow:
-              "0 0 30px #f0e8c066, 0 0 60px #f0e8c033, 0 0 100px #f0e8c011",
-          }}
+          className="relative w-20 h-20 md:w-28 md:h-28 rounded-full transition-all duration-1000"
+          style={{ background: moon.surface, boxShadow: moon.glow }}
         >
           {/* Moon craters */}
           <div
@@ -29,35 +68,40 @@ export function MoonAndSky() {
             style={{ width: "20%", height: "20%", top: "30%", left: "60%" }}
           />
           <div
-            className="absolute rounded-full bg-black/8"
+            className="absolute rounded-full bg-black/10"
             style={{ width: "12%", height: "12%", top: "55%", left: "25%" }}
           />
           <div
-            className="absolute rounded-full bg-black/6"
+            className="absolute rounded-full bg-black/10"
             style={{ width: "16%", height: "16%", top: "20%", left: "35%" }}
           />
         </div>
       </div>
 
-      {/* Fog layers */}
-      <div
-        className="absolute bottom-0 left-0 right-0 animate-fog-drift"
-        style={{
-          height: "180px",
-          background:
-            "linear-gradient(to top, rgba(168,184,216,0.18) 0%, rgba(168,184,216,0.08) 60%, transparent 100%)",
-          filter: "blur(12px)",
-        }}
-      />
-      <div
-        className="absolute bottom-0 left-[-20%] right-[-20%] animate-fog-drift-2"
-        style={{
-          height: "120px",
-          background:
-            "linear-gradient(to top, rgba(200,200,220,0.12) 0%, rgba(200,200,220,0.04) 60%, transparent 100%)",
-          filter: "blur(20px)",
-        }}
-      />
+      {/* Lightning: once per new grave, never under reduced motion */}
+      {strike > 0 && !reducedMotion && <Lightning key={strike} seed={strike} />}
+
+      {/* Fog layers: thicker with every ghost */}
+      <div className="absolute inset-0 transition-opacity duration-1000" style={{ opacity: omens.fog }}>
+        <div
+          className="absolute bottom-0 left-0 right-0 animate-fog-drift"
+          style={{
+            height: "220px",
+            background:
+              "linear-gradient(to top, rgba(168,184,216,0.2) 0%, rgba(168,184,216,0.08) 60%, transparent 100%)",
+            filter: "blur(12px)",
+          }}
+        />
+        <div
+          className="absolute bottom-0 left-[-20%] right-[-20%] animate-fog-drift-2"
+          style={{
+            height: "150px",
+            background:
+              "linear-gradient(to top, rgba(200,200,220,0.14) 0%, rgba(200,200,220,0.05) 60%, transparent 100%)",
+            filter: "blur(20px)",
+          }}
+        />
+      </div>
 
       {/* Ground */}
       <div
@@ -68,6 +112,40 @@ export function MoonAndSky() {
             "linear-gradient(to top, #0d1a0d 0%, #0d1a0d 40%, #0f200f 70%, transparent 100%)",
         }}
       />
+
+      {/* Darkness closing in from the edges: the share of applications that died */}
+      <div
+        className="absolute inset-0 transition-opacity duration-1000"
+        style={{
+          background: `radial-gradient(ellipse at 50% 40%, transparent 45%, rgba(0,0,0,${omens.gloom.toFixed(2)}) 100%)`,
+        }}
+      />
+    </div>
+  );
+}
+
+/** A single strike: the sky flashes and a bolt forks down behind the graves */
+function Lightning({ seed }: { seed: number }) {
+  // Strikes land at the sides of the sky, never behind the centred title and stats
+  const offset = (seed * 13) % 16;
+  const left = seed % 2 === 1 ? 4 + offset : 68 + offset;
+  return (
+    <div className="absolute inset-0 opacity-0 animate-lightning">
+      <div className="absolute inset-0" style={{ background: "rgba(190,200,255,0.22)" }} />
+      <svg
+        className="absolute top-0 h-[55%]"
+        style={{ left: `${left}%`, filter: "drop-shadow(0 0 8px #c8d0ff) drop-shadow(0 0 18px #8890ff)" }}
+        viewBox="0 0 60 300"
+        fill="none"
+      >
+        <path
+          d="M34 0 L22 70 L36 74 L16 150 L30 152 L8 240 L12 242 L4 300"
+          stroke="#eef0ff"
+          strokeWidth="2.5"
+          strokeLinejoin="bevel"
+        />
+        <path d="M22 70 L44 112 L40 118 L52 160" stroke="#dfe3ff" strokeWidth="1.4" />
+      </svg>
     </div>
   );
 }

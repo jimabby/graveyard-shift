@@ -1,9 +1,11 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db } from "@/lib/db";
-import { formatLocalDate, isGhost } from "@/lib/types";
+import { computeOmens, formatLocalDate, getLocalDateString, isGhost } from "@/lib/types";
 import type { Application, AppSettings } from "@/lib/types";
+import { playDeathKnell, playGhostWail } from "@/lib/sound";
 import { Tombstone, GhostFigure } from "./Tombstone";
 import { MoonAndSky } from "./MoonAndSky";
 
@@ -23,6 +25,7 @@ export function GraveyardScene({
   onPasteEmail,
 }: GraveyardSceneProps) {
   const applications = useLiveQuery(() => db.applications.toArray(), []);
+  const [today] = useState(getLocalDateString);
 
   const graves =
     applications?.filter(
@@ -41,18 +44,44 @@ export function GraveyardScene({
 
   const offers = applications?.filter((a) => a.status === "Offer") ?? [];
 
+  const omens = computeOmens(applications ?? [], settings.ghostThresholdDays, today);
+
+  // A new grave strikes lightning (and tolls, with sound on); a new ghost wails.
+  // Counts seen before are kept in state so the first load stays quiet.
+  const [seen, setSeen] = useState<{ graves: number; ghosts: number } | null>(null);
+  const [strike, setStrike] = useState(0);
+  const [wail, setWail] = useState(0);
+  if (applications && (seen?.graves !== graves.length || seen?.ghosts !== ghosts.length)) {
+    if (seen && graves.length > seen.graves) setStrike(strike + 1);
+    if (seen && ghosts.length > seen.ghosts) setWail(wail + 1);
+    setSeen({ graves: graves.length, ghosts: ghosts.length });
+  }
+  useEffect(() => {
+    if (strike > 0) playDeathKnell();
+  }, [strike]);
+  useEffect(() => {
+    if (wail > 0) playGhostWail();
+  }, [wail]);
+
   // No landmark roles here: page.tsx's <main> is the main landmark (costume-polish Requirement 5)
   return (
     <div className="relative min-h-screen overflow-hidden">
-      <MoonAndSky />
+      <MoonAndSky omens={omens} strike={strike} />
 
       {/* Content layer */}
       <div className="relative z-10 flex flex-col min-h-screen">
-        {/* Title */}
+        {/* Title: the moon's colour bleeds into it */}
         <div className="text-center pt-10 pb-4 px-4">
           <h1
-            className="text-4xl md:text-6xl font-spooky tracking-widest text-grave-moon"
-            style={{ textShadow: "0 0 20px #f0e8c066, 0 2px 4px rgba(0,0,0,0.8)" }}
+            className="text-4xl md:text-6xl font-spooky tracking-widest text-grave-moon transition-[text-shadow] duration-1000"
+            style={{
+              textShadow:
+                omens.moon === "blood"
+                  ? "0 0 22px #c8302acc, 0 0 4px #5a0e0e, 0 2px 4px rgba(0,0,0,0.8)"
+                  : omens.moon === "ominous"
+                    ? "0 0 20px #e8a05888, 0 2px 4px rgba(0,0,0,0.8)"
+                    : "0 0 20px #f0e8c066, 0 2px 4px rgba(0,0,0,0.8)",
+            }}
           >
             ☽ Graveyard Shift ☾
           </h1>
@@ -66,6 +95,7 @@ export function GraveyardScene({
           <StatsBar
             total={applications.length}
             graves={graves.length}
+            recentDeaths={omens.recentDeaths}
             ghosts={ghosts.length}
             active={activeClean.length}
             offers={offers.length}
@@ -95,6 +125,7 @@ export function GraveyardScene({
                 <GhostFigure
                   key={app.id}
                   application={app}
+                  ghostThresholdDays={settings.ghostThresholdDays}
                   onClick={() => onGhostClick(app)}
                 />
               ))}
@@ -112,13 +143,14 @@ export function GraveyardScene({
               ✦ The Departed ✦
             </h2>
             <div
-              className="flex flex-wrap justify-center items-end gap-4 md:gap-6 mt-6 pb-4"
+              className="flex flex-wrap justify-center items-end gap-x-12 gap-y-12 mt-6 pb-4"
               style={{ minHeight: "200px" }}
             >
               {graves.map((app) => (
                 <Tombstone
                   key={app.id}
                   application={app}
+                  today={today}
                   onClick={() => onTombstoneClick(app)}
                 />
               ))}
@@ -144,6 +176,9 @@ export function GraveyardScene({
           </section>
         )}
 
+        {/* What the haunting means */}
+        {applications && applications.length > 0 && <OmensKey />}
+
         {/* Ground / fence */}
         <div
           className="relative h-24 mt-auto flex-shrink-0"
@@ -159,19 +194,22 @@ export function GraveyardScene({
 function StatsBar({
   total,
   graves,
+  recentDeaths,
   ghosts,
   active,
   offers,
 }: {
   total: number;
   graves: number;
+  recentDeaths: number;
   ghosts: number;
   active: number;
   offers: number;
 }) {
+  const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
   return (
     <div
-      className="flex justify-center gap-6 px-4 py-2 text-xs text-grave-muted"
+      className="flex flex-wrap justify-center gap-x-6 gap-y-1 px-4 py-2 text-xs text-grave-muted"
       role="status"
       aria-label="Application statistics"
     >
@@ -179,11 +217,17 @@ function StatsBar({
         <span className="text-grave-moon">{total}</span> total
       </span>
       <span>
-        <span className="text-grave-glow">{graves}</span> graves
+        <span className="text-grave-glow">{graves}</span> {plural(graves, "grave", "graves")}
       </span>
+      {recentDeaths > 0 && (
+        <span>
+          <span className="text-grave-rise">🩸 {recentDeaths}</span>{" "}
+          {plural(recentDeaths, "death", "deaths")} in the last 30 days
+        </span>
+      )}
       {ghosts > 0 && (
         <span>
-          <span className="text-grave-ghost">{ghosts}</span> ghosts
+          <span className="text-grave-ghost">{ghosts}</span> {plural(ghosts, "ghost", "ghosts")}
         </span>
       )}
       <span>
@@ -191,10 +235,39 @@ function StatsBar({
       </span>
       {offers > 0 && (
         <span>
-          <span className="text-grave-gold">{offers}</span> 🎉
+          <span className="text-grave-gold">{offers}</span> {plural(offers, "offer", "offers")} 🎉
         </span>
       )}
     </div>
+  );
+}
+
+/** A key to the omens, so every effect's meaning is spelled out (spooky-ui.md) */
+function OmensKey() {
+  const omens: [string, string][] = [
+    ["Moon", "pale, amber after a death in the last 30 days, blood red after three"],
+    ["Fog", "thickens with every ghost"],
+    ["Darkness at the edges", "the share of your applications that died"],
+    ["Tombstone shape", "how far it got: stone = Applied, cross = recruiter screen, obelisk = technical interview, monument = final round"],
+    ["Fresh earth, cracks, moss", "how long ago it died: under two weeks, under six months, older"],
+    ["A hand clawing out of the ground", "the cooldown is over and it is ready to resurrect"],
+    ["A ghost's red eyes", "silent for twice your ghost threshold; it fades the longer it waits"],
+    ["Lightning and a tolling bell", "an application has just died"],
+  ];
+  return (
+    <details className="mx-auto max-w-2xl px-4 pb-6 text-sm text-grave-muted">
+      <summary className="cursor-pointer text-center font-spooky tracking-wide text-grave-label rounded focus-visible:ring-2 focus-visible:ring-grave-glow">
+        ☽ Reading the omens
+      </summary>
+      <dl className="mt-3 grid grid-cols-1 sm:grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-xs">
+        {omens.map(([sign, meaning]) => (
+          <div key={sign} className="contents">
+            <dt className="font-spooky text-grave-label">{sign}</dt>
+            <dd className="mb-1 sm:mb-0">{meaning}</dd>
+          </div>
+        ))}
+      </dl>
+    </details>
   );
 }
 

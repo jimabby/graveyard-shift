@@ -11,7 +11,24 @@ This is a Costume Contest entry: the haunted look must be polished, and every sp
 - Tombstone = rejected or ghosted application. Its style shows the stage of death: simple = Applied, cross = Recruiter screen, obelisk = Technical interview, ornate = Final round.
 - Ghost = Active application with no update for the ghost threshold (default 30 days).
 - Purple glow on a grave = ready to resurrect (today is on or after its resurrection date).
-- Coroner's document = autopsy report, with the typed report text in font-mono.
+- Coroner's document = autopsy report, with the typed report text in font-mono. Its red rubber stamp shows the status: DECEASED (Rejected) or MISSING — PRESUMED DEAD (Ghosted); the case number is the application's id.
+
+### Omens (the atmosphere follows the data)
+Computed by pure, tested functions in lib/types.ts (computeOmens, graveWeathering, graveTilt, ghostPresence). Explained in-app under "Reading the omens"; keep that key in step with this list.
+- Moon colour = deaths in the last 30 days: pale (none), amber (1–2), blood red (3 or more). The stats bar states the number, so the meaning never depends on colour alone.
+- Fog thickness = number of ghosts (thin at none, full at three).
+- Darkness at the screen's edges = share of applications that died.
+- Earth and weathering = time since death: a fresh mound under 14 days; cracks after that; moss and a lean after 180 days.
+- A skeletal hand clawing out of the ground = ready to resurrect.
+- A ghost fades the longer it is silent; its eyes turn red at twice the ghost threshold.
+- Lightning = a new grave just appeared. Never under prefers-reduced-motion, and never behind the centred title and stats.
+- ECG trace = the coroner is examining (an AI request is running).
+
+## Sound
+- Off by default; the toolbar's 🔇/🔊 button switches it, and the choice is saved. Browsers only start audio on a click or key press, so a saved "on" waits for the first one.
+- All sound is synthesised in lib/sound.ts with the Web Audio API: no audio files.
+- Music: an original music-box waltz in A minor over wind and a low drone, with a distant bell now and then.
+- Event sounds mean something too: thunder and a tolling bell for a new grave, a wail for a new ghost, a heartbeat for "Still Alive", a rising chime for a resurrection.
 
 ## Colours and fonts
 - Use only the grave-* colours and font-spooky / font-body / font-mono from tailwind.config.ts. Do not add new hex colours inline.
@@ -32,9 +49,10 @@ Contrast is on grave-bg (#0a0a0f).
 - grave-green (#4a8a5a, 4.77:1): Active section headings; 16px or larger only
 - On a tombstone (grave-stone, #2a2a3e) only grave-fog, grave-moon and grave-label reach 4.5:1. Use those for tombstone text.
 - Text on the coroner's paper (.coroner-paper, light background) keeps its own dark inline colours.
-- Fog, moon and stars stay subtle and must never cover text or buttons.
+- Fog, moon, stars and lightning stay behind the content layer and must never cover text or buttons.
 
 ## Accessibility (never remove)
 - Every animation is turned off under prefers-reduced-motion.
 - Everything works with the keyboard. Tombstones and ghosts are focusable buttons whose aria-label says what they are, e.g. "Grave: Product Designer at Phantom Analytics, rejected 3 Nov 2026".
-- Sound effects are off by default.
+- Sound effects and music are off by default, and the toggle says whether sound is on (aria-pressed).
+- Lightning is one flash per new grave, never a repeating strobe.

@@ -2,6 +2,7 @@
 
 import { useId, useState } from "react";
 import { Modal } from "./Modal";
+import { Flatline } from "@/components/ui/Flatline";
 import type { Application, NewApplicationFields, ParsedRejection } from "@/lib/types";
 import {
   buildIntakeInitialValues,
@@ -175,6 +176,7 @@ export function RejectionIntakeModal({
             {loading ? "⏳ The coroner examines…" : "🔬 Examine"}
           </button>
         </div>
+        {loading && <Flatline />}
       </form>
     </Modal>
   );

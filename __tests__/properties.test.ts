@@ -1232,3 +1232,140 @@ describe("parseModelJson â€” replies from reasoning models", () => {
     );
   });
 });
+
+// â”€â”€â”€ Omens: the atmosphere follows the data (spooky-ui.md) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+
+import { computeOmens, graveWeathering, graveTilt, ghostPresence } from "@/lib/types";
+import {
+  setSoundEnabled,
+  playDeathKnell,
+  playGhostWail,
+  playHeartbeat,
+  playResurrection,
+} from "@/lib/sound";
+
+/** today minus n days, as YYYY-MM-DD */
+const minusDays = (today: string, n: number) => {
+  const d = parseLocalDate(today);
+  d.setDate(d.getDate() - n);
+  return getLocalDateString(d);
+};
+
+describe("computeOmens", () => {
+  const today = "2026-12-02";
+  const now = parseLocalDate(today).getTime() + 12 * 3600 * 1000;
+
+  // Graves dead `ages` days ago, plus some living applications
+  const sceneArb = fc.record({
+    deathAges: fc.array(fc.integer({ min: 0, max: 400 }), { maxLength: 12 }),
+    silentDays: fc.array(fc.integer({ min: 0, max: 200 }), { maxLength: 8 }),
+    threshold: fc.integer({ min: 1, max: 90 }),
+  });
+  const build = (deathAges: number[], silentDays: number[]) => {
+    const base = {
+      company: "Acme", role: "Engineer", dateApplied: "2026-01-01", stage: "Applied" as const,
+      notes: "", rejectionEmail: "", cooldownMonths: 6,
+    };
+    const graves = deathAges.map((age, i) => ({
+      ...base, id: i + 1, status: (i % 2 ? "Ghosted" : "Rejected") as ApplicationStatus,
+      dateOfDeath: minusDays(today, age), lastUpdated: new Date(now).toISOString(),
+    }));
+    const living = silentDays.map((days, i) => ({
+      ...base, id: 100 + i, status: "Active" as const,
+      lastUpdated: new Date(now - days * 86400000).toISOString(),
+    }));
+    return [...graves, ...living] as Application[];
+  };
+
+  it("counts deaths in the last 30 days and colours the moon by them", () => {
+    fc.assert(
+      fc.property(sceneArb, ({ deathAges, silentDays, threshold }) => {
+        const omens = computeOmens(build(deathAges, silentDays), threshold, today, now);
+        const expected = deathAges.filter((age) => age < 30).length;
+        expect(omens.recentDeaths).toBe(expected);
+        expect(omens.moon).toBe(expected >= 3 ? "blood" : expected >= 1 ? "ominous" : "pale");
+      })
+    );
+  });
+
+  it("thickens the fog with each ghost, from 0.3 to full at three", () => {
+    fc.assert(
+      fc.property(sceneArb, ({ deathAges, silentDays, threshold }) => {
+        const omens = computeOmens(build(deathAges, silentDays), threshold, today, now);
+        const ghosts = silentDays.filter((d) => d >= threshold).length;
+        expect(omens.ghosts).toBe(ghosts);
+        expect(omens.fog).toBeCloseTo(0.3 + (0.7 * Math.min(ghosts, 3)) / 3, 10);
+        expect(omens.fog).toBeGreaterThanOrEqual(0.3);
+        expect(omens.fog).toBeLessThanOrEqual(1);
+      })
+    );
+  });
+
+  it("darkens the edges with the share of applications that died", () => {
+    fc.assert(
+      fc.property(sceneArb, ({ deathAges, silentDays, threshold }) => {
+        const apps = build(deathAges, silentDays);
+        const { gloom } = computeOmens(apps, threshold, today, now);
+        const share = apps.length ? deathAges.length / apps.length : 0;
+        expect(gloom).toBeCloseTo(0.2 + 0.5 * share, 10);
+        expect(gloom).toBeGreaterThanOrEqual(0.2);
+        expect(gloom).toBeLessThanOrEqual(0.7);
+      })
+    );
+  });
+});
+
+describe("grave weathering", () => {
+  it("is fresh under 14 days, settled under 180, ancient after", () => {
+    fc.assert(
+      fc.property(fc.integer({ min: 0, max: 2000 }), (age) => {
+        const today = "2026-12-02";
+        const w = graveWeathering(minusDays(today, age), today);
+        expect(w).toBe(age < 14 ? "fresh" : age < 180 ? "settled" : "ancient");
+      })
+    );
+  });
+
+  it("only old graves lean, and never more than 2.4 degrees", () => {
+    fc.assert(
+      fc.property(
+        fc.option(fc.integer({ min: 0, max: 100000 }), { nil: undefined }),
+        fc.constantFrom("fresh" as const, "settled" as const, "ancient" as const),
+        (id, w) => {
+          const tilt = graveTilt(id, w);
+          if (w === "fresh") expect(tilt).toBe(0);
+          expect(Math.abs(tilt)).toBeLessThanOrEqual(w === "ancient" ? 2.4 + 1e-9 : 1.2 + 1e-9);
+          expect(graveTilt(id, w)).toBe(tilt); // the same grave always leans the same way
+        }
+      )
+    );
+  });
+});
+
+describe("ghostPresence", () => {
+  it("fades from 0.95 at the threshold to 0.45, and burns red-eyed at twice the threshold", () => {
+    fc.assert(
+      fc.property(fc.integer({ min: 0, max: 1000 }), fc.integer({ min: 1, max: 120 }), (days, threshold) => {
+        const { opacity, redEyes } = ghostPresence(days, threshold);
+        expect(opacity).toBeGreaterThanOrEqual(0.45);
+        expect(opacity).toBeLessThanOrEqual(0.95);
+        expect(redEyes).toBe(days >= 2 * threshold);
+        // Never more visible after more silence
+        expect(ghostPresence(days + 1, threshold).opacity).toBeLessThanOrEqual(opacity);
+      })
+    );
+  });
+});
+
+describe("sound", () => {
+  it("is a silent no-op where Web Audio is missing", () => {
+    expect(() => {
+      setSoundEnabled(true);
+      playDeathKnell();
+      playGhostWail();
+      playHeartbeat();
+      playResurrection();
+      setSoundEnabled(false);
+    }).not.toThrow();
+  });
+});
