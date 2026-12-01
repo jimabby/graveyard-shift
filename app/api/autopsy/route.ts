@@ -1,13 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { validateAutopsyReport, AUTOPSY_SCHEMA } from "@/lib/autopsy";
 import { clampEpitaph, parseModelJson } from "@/lib/types";
-import {
-  callAi,
-  CoronerError,
-  DEFAULT_MODEL,
-  resolveApiKey,
-  selectProvider,
-} from "@/lib/aiProvider";
+import { callAi, CoronerError, resolveAiTarget } from "@/lib/aiProvider";
 import {
   capText,
   coronerErrorResponse,
@@ -36,11 +30,9 @@ export async function POST(request: NextRequest) {
   try {
     const body = await request.json().catch(() => ({}));
 
-    // User key first, server key as fallback (bring-your-own-key Requirement 5)
-    const userKey = userKeyFrom(body);
-    const key = resolveApiKey(userKey, process.env.ANTHROPIC_API_KEY);
-    if (!key) return missingKeyResponse();
-    const provider = selectProvider(providerFrom(body), !!userKey);
+    // User key first, then the server's service (bring-your-own-key Requirement 5)
+    const target = resolveAiTarget(userKeyFrom(body), providerFrom(body), process.env);
+    if (!target) return missingKeyResponse();
 
     // Cap every input so a public deployment can't be fed unbounded text (Requirement 6)
     const role = capText(body.role, MAX_SHORT_TEXT);
@@ -68,8 +60,9 @@ export async function POST(request: NextRequest) {
       .filter(Boolean)
       .join("\n\n");
 
-    const response = await callAi(provider, key, {
-      model: DEFAULT_MODEL[provider],
+    const response = await callAi(target.provider, target.apiKey, {
+      model: target.model,
+      baseURL: target.baseURL,
       system: SYSTEM,
       userMessage: `Please conduct an autopsy on the following failed job application:\n\n${context}`,
       maxTokens: 16000,

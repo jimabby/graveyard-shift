@@ -487,14 +487,30 @@ export function buildIntakeInitialValues(
 }
 
 /**
- * Reads JSON a model wrote as text, tolerating ```json fences around it.
- * Returns null when it isn't JSON.
+ * Reads JSON a model wrote as text. Tolerates ```json fences, a <think>…</think>
+ * block (some hosts put a reasoning model's thinking in the reply), and words
+ * around a single JSON object. Returns null when there is no JSON to read.
  */
 export function parseModelJson(text: string): unknown {
-  const fenced = text.trim().match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
-  try {
-    return JSON.parse(fenced ? fenced[1] : text.trim());
-  } catch {
-    return null;
+  const tryParse = (s: string): { ok: boolean; value?: unknown } => {
+    try {
+      return { ok: true, value: JSON.parse(s) };
+    } catch {
+      return { ok: false };
+    }
+  };
+
+  const cleaned = text.replace(/<think>[\s\S]*?<\/think>/gi, "").trim();
+  const fenced = cleaned.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
+  const direct = tryParse(fenced ? fenced[1] : cleaned);
+  if (direct.ok) return direct.value;
+
+  // Last resort: the outermost {...} in the reply
+  const start = cleaned.indexOf("{");
+  const end = cleaned.lastIndexOf("}");
+  if (start !== -1 && end > start) {
+    const inner = tryParse(cleaned.slice(start, end + 1));
+    if (inner.ok) return inner.value;
   }
+  return null;
 }

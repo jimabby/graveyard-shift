@@ -2,7 +2,7 @@
 
 A local-first job-hunt tracker that turns every rejection into a tombstone. Each dead application gets an AI-generated autopsy report from Victorian coroner Dr. Cornelius Grimsby, a resurrection countdown, and a spooky graveyard scene to haunt you into applying again.
 
-**[Live demo →](https://your-demo-url-here.vercel.app)** | **[Video walkthrough →](https://your-video-link-here)**
+**[Live demo →](https://graveyard-shift-psi.vercel.app)** | **[Video walkthrough →](https://your-video-link-here)**
 
 ---
 
@@ -29,7 +29,7 @@ A local-first job-hunt tracker that turns every rejection into a tombstone. Each
 ## Prerequisites
 
 - **Node.js** 20.9 or later (required by Next.js 16)
-- An **Anthropic API key** for the shared server key — get one at [console.anthropic.com](https://console.anthropic.com). Users can also enter their own key in the app.
+- A key for the shared server AI: either an **Anthropic API key** (get one at [console.anthropic.com](https://console.anthropic.com)) or a key for any **OpenAI-compatible service**, such as a DeepSeek model on an inference cloud. Users can also enter their own key in the app.
 
 ---
 
@@ -45,7 +45,8 @@ npm install
 
 # 3. Configure environment
 cp .env.local.example .env.local
-# Open .env.local and set:  ANTHROPIC_API_KEY=your_key_here
+# Open .env.local and set ANTHROPIC_API_KEY,
+# or AI_BASE_URL + AI_MODEL + AI_API_KEY for an OpenAI-compatible service (see the file)
 
 # 4. Start the dev server
 npm run dev
@@ -69,9 +70,9 @@ Tests use [Vitest](https://vitest.dev/) with [fast-check](https://fast-check.io/
 
 1. Push your repo to GitHub (or GitLab / Bitbucket).
 2. Import the project at [vercel.com/new](https://vercel.com/new).
-3. Add `ANTHROPIC_API_KEY` as an environment variable in the Vercel project settings.
+3. Add the server key as environment variables in the Vercel project settings: either `ANTHROPIC_API_KEY`, or `AI_BASE_URL`, `AI_MODEL` and `AI_API_KEY` for an OpenAI-compatible service (these win when all three are set).
 4. Click **Deploy**. Vercel auto-detects Next.js and uses the config in `vercel.json`.
-5. Set a monthly spend limit in the Anthropic Console: a public demo URL lets anyone use the server key.
+5. Set a monthly spend limit with your AI provider: a public demo URL lets anyone use the server key.
 
 Alternatively, use the Vercel CLI:
 
@@ -90,7 +91,7 @@ vercel --prod
 | Language | TypeScript 5 |
 | Styling | Tailwind CSS 3 |
 | Local DB | Dexie 4 (IndexedDB) |
-| AI | Anthropic Claude (`claude-opus-4-5`) by default; users' own keys for ChatGPT (`gpt-5`), Gemini (newest Flash) or DeepSeek (`deepseek-flash`) |
+| AI | Server default: Anthropic Claude (`claude-opus-4-5`) or any OpenAI-compatible service (e.g. DeepSeek V4.1 Flash on an inference cloud). Users' own keys: Claude, ChatGPT (`gpt-5`), Gemini (newest Flash) or DeepSeek (`deepseek-flash`) |
 | Testing | Vitest + fast-check |
 
 ---
@@ -215,6 +216,8 @@ Three specs were written in Kiro: `rejection-email-intake`, `bring-your-own-key`
 - **`rejection-email-intake`** — paste a rejection email; the coroner extracts company, role, stage and date; the form is prefilled for you to check; a matching Active application is offered a one-step mark-as-rejected.
 - **`bring-your-own-key`** — choose Anthropic, ChatGPT, Gemini or DeepSeek and store your own key in IndexedDB; one adapter, `callAi` in `lib/aiProvider.ts`, serves all three routes.
 - **`costume-polish`** — inline hex colours replaced with `grave-*` tokens (nine new text tokens with their contrast documented), tombstone text raised from 9–10px to 12px, screen-reader labels in the steering format, nested landmarks removed, and dialog focus fixed.
+
+One addition outside the specs, also made with Claude Code: the server's shared key can be any OpenAI-compatible service instead of Anthropic (`AI_BASE_URL`, `AI_MODEL`, `AI_API_KEY`), so the demo can run on a DeepSeek model hosted by an inference cloud. If that host rejects tool calls, the app asks once more for plain JSON. It is noted at the end of the `bring-your-own-key` tasks.
 
 ---
 

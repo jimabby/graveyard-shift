@@ -303,7 +303,7 @@ function SettingsPanel({
         <p className="text-xs text-grave-muted" role="status">
           {storedKey
             ? `Using your own ${providerLabel(settings.aiProvider)} key. It is kept only in this browser and sent, through this app's server, to ${providerLabel(settings.aiProvider)} with each AI request; the server never stores it.`
-            : "Using the shared server key (Anthropic)."}
+            : "Using the app's shared server key."}
         </p>
       </div>
     </div>

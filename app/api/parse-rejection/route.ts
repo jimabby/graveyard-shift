@@ -4,13 +4,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { PARSE_REJECTION_SCHEMA, validateParsedRejection } from "@/lib/autopsy";
 import { parseModelJson } from "@/lib/types";
-import {
-  callAi,
-  CoronerError,
-  DEFAULT_MODEL,
-  resolveApiKey,
-  selectProvider,
-} from "@/lib/aiProvider";
+import { callAi, CoronerError, resolveAiTarget } from "@/lib/aiProvider";
 import {
   capText,
   coronerErrorResponse,
@@ -41,10 +35,8 @@ export async function POST(request: NextRequest) {
   try {
     const body = await request.json().catch(() => ({}));
 
-    const userKey = userKeyFrom(body);
-    const key = resolveApiKey(userKey, process.env.ANTHROPIC_API_KEY);
-    if (!key) return missingKeyResponse();
-    const provider = selectProvider(providerFrom(body), !!userKey);
+    const target = resolveAiTarget(userKeyFrom(body), providerFrom(body), process.env);
+    if (!target) return missingKeyResponse();
 
     const email = capText(body.email, MAX_LONG_TEXT);
     if (!email.trim()) {
@@ -54,8 +46,9 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const response = await callAi(provider, key, {
-      model: DEFAULT_MODEL[provider],
+    const response = await callAi(target.provider, target.apiKey, {
+      model: target.model,
+      baseURL: target.baseURL,
       system: SYSTEM,
       userMessage: `Extract the facts from this rejection email:\n\n<email>\n${email}\n</email>`,
       maxTokens: 1024,

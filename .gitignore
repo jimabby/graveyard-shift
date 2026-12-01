@@ -159,3 +159,4 @@ vite.config.ts.timestamp-*
 
 # Local env (contains API key)
 .env.local
+.vercel

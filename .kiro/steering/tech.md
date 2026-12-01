@@ -8,7 +8,7 @@
 | Language | TypeScript 5 |
 | Styling | Tailwind CSS 3 with a custom `grave.*` color palette and spooky font families |
 | Local DB | Dexie 4 (IndexedDB wrapper) + `dexie-react-hooks` for live queries |
-| AI | `@anthropic-ai/sdk` (server key, `claude-opus-4-5`) and `openai` (OpenAI-compatible calls for ChatGPT, Gemini and DeepSeek user keys), both used only in `lib/aiProvider.ts` |
+| AI | `@anthropic-ai/sdk` (Claude, `claude-opus-4-5`) and `openai` (OpenAI-compatible calls: ChatGPT, Gemini and DeepSeek user keys, and the server's optional custom service), both used only in `lib/aiProvider.ts` |
 | Testing | Vitest + jsdom + fast-check (property-based) |
 
 ## AI API routes
@@ -16,7 +16,7 @@
 - `POST /api/autopsy` — generates an `AutopsyReport` using tool use with a JSON schema
 - `POST /api/follow-up` — drafts a ghost follow-up email
 - `POST /api/parse-rejection` — extracts company, role, stage and date from a pasted rejection email
-- The server's `ANTHROPIC_API_KEY` (see `.env.local.example`) is the fallback; a key the user saves under ⚙ Settings takes precedence.
+- Server key (see `.env.local.example`): `ANTHROPIC_API_KEY`, or an OpenAI-compatible service set by `AI_BASE_URL`, `AI_MODEL` and `AI_API_KEY` (used when all three are set). A key the user saves under ⚙ Settings takes precedence over both.
 
 ## Tailwind theme
 

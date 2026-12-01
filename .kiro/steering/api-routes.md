@@ -4,9 +4,8 @@ All API routes (`app/api/**/route.ts`) must follow these patterns. The helpers l
 
 ## Which key and provider
 
-- Read the request's own key with `userKeyFrom(body)` and its provider with `providerFrom(body)`.
-- Get the key with `resolveApiKey(userKey, process.env.ANTHROPIC_API_KEY)`: the user's key wins, the server key is the fallback. If it returns `null`, return `missingKeyResponse()` straight away.
-- Get the provider with `selectProvider(bodyProvider, !!userKey)`. The server key is always Anthropic.
+- Call `resolveAiTarget(userKeyFrom(body), providerFrom(body), process.env)`. It returns who answers: the user's own key and chosen provider first; then the server's OpenAI-compatible service when `AI_BASE_URL`, `AI_MODEL` and `AI_API_KEY` are all set; then `ANTHROPIC_API_KEY`. If it returns `null`, return `missingKeyResponse()` straight away.
+- `resolveApiKey` and `selectProvider` are the tested building blocks inside it; don't repeat their logic in a route.
 - Never log the request body or the key. Some providers echo part of a rejected key in their error message, so `callAi` logs only error names and statuses.
 
 ## Input validation
@@ -15,7 +14,8 @@ All API routes (`app/api/**/route.ts`) must follow these patterns. The helpers l
 
 ## Calling a model
 
-- Call `callAi(provider, key, { model: DEFAULT_MODEL[provider], system, userMessage, maxTokens, tool? })`. Never import `@anthropic-ai/sdk` or `openai` in a route.
+- Call `callAi(target.provider, target.apiKey, { model: target.model, baseURL: target.baseURL, system, userMessage, maxTokens, tool? })`. Never import `@anthropic-ai/sdk` or `openai` in a route.
+- A host that rejects tool calls is retried once with the schema in the system prompt (`jsonInsteadOfTool`), so always accept a `text` response too.
 - A `tool_result` response is the structured answer; for a `text` response, try `parseModelJson(text)`.
 - Validate every structured answer with its validator (`validateAutopsyReport`, `validateParsedRejection`) whichever provider wrote it.
 

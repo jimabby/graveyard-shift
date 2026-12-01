@@ -13,7 +13,7 @@ export function missingKeyResponse(): NextResponse {
   return NextResponse.json(
     {
       error:
-        "The coroner has no licence to practise. Enter your own API key under ⚙ Settings, or set ANTHROPIC_API_KEY in .env.local (or your Vercel project settings) and restart the server.",
+        "The coroner has no licence to practise. Enter your own API key under ⚙ Settings, or set a server key (ANTHROPIC_API_KEY, or AI_BASE_URL, AI_MODEL and AI_API_KEY) in .env.local or your Vercel project settings, then restart the server.",
     },
     { status: 500 }
   );

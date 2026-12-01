@@ -10,11 +10,20 @@ import type { AiProvider } from "./types";
 
 export type { AiProvider } from "./types";
 
+/**
+ * Who answers a call: one of the four user-selectable providers, or "custom",
+ * the server's own OpenAI-compatible service (AI_BASE_URL / AI_MODEL / AI_API_KEY),
+ * for example a DeepSeek model hosted by an inference cloud.
+ */
+export type AiBackend = AiProvider | "custom";
+
 export interface AiAdapterRequest {
   model: string;
   system: string;
   userMessage: string;
   maxTokens: number;
+  /** Only for the "custom" backend: its OpenAI-compatible base URL */
+  baseURL?: string;
   tool?: {
     name: string;
     description: string;
@@ -81,11 +90,46 @@ export function selectProvider(
   return "anthropic";
 }
 
+/** Everything a route needs to make one call */
+export interface AiTarget {
+  provider: AiBackend;
+  apiKey: string;
+  model: string;
+  baseURL?: string;
+}
+
+/**
+ * Picks who answers a request (pure). In order:
+ * 1. the user's own key, with the provider they chose;
+ * 2. the server's OpenAI-compatible service, when AI_BASE_URL, AI_MODEL and
+ *    AI_API_KEY are all set;
+ * 3. the server's ANTHROPIC_API_KEY;
+ * otherwise null (the route answers with missingKeyResponse).
+ */
+export function resolveAiTarget(
+  userKey: string | undefined,
+  bodyProvider: string | undefined,
+  env: Record<string, string | undefined>
+): AiTarget | null {
+  const custom = env.AI_BASE_URL && env.AI_MODEL && env.AI_API_KEY ? env : null;
+  const key = resolveApiKey(userKey, custom ? custom.AI_API_KEY : env.ANTHROPIC_API_KEY);
+  if (!key) return null;
+
+  if (userKey) {
+    const provider = selectProvider(bodyProvider, true);
+    return { provider, apiKey: key, model: DEFAULT_MODEL[provider] };
+  }
+  if (custom) {
+    return { provider: "custom", apiKey: key, model: custom.AI_MODEL!, baseURL: custom.AI_BASE_URL };
+  }
+  return { provider: "anthropic", apiKey: key, model: DEFAULT_MODEL.anthropic };
+}
+
 // ─── OpenAI-compatible request building (pure, tested) ───────────────────────
 
-type OpenAiCompatible = Exclude<AiProvider, "anthropic">;
+type OpenAiCompatible = Exclude<AiBackend, "anthropic">;
 
-export const OPENAI_COMPATIBLE_BASE_URL: Record<OpenAiCompatible, string | undefined> = {
+export const OPENAI_COMPATIBLE_BASE_URL: Record<Exclude<AiProvider, "anthropic">, string | undefined> = {
   openai: undefined, // the SDK's default, https://api.openai.com/v1
   gemini: "https://generativelanguage.googleapis.com/v1beta/openai/",
   deepseek: "https://api.deepseek.com",
@@ -100,6 +144,8 @@ export const OPENAI_COMPATIBLE_BASE_URL: Record<OpenAiCompatible, string | undef
  *   against max_tokens, so it is switched off.
  * - Gemini Flash thinks by default too; a short budget can be used up before it
  *   answers, so it gets at least 8,192 tokens.
+ * - A custom service gets exactly 8,192: enough for a model that thinks first,
+ *   and within the output cap most hosts set. No provider-specific fields are sent.
  */
 export function buildOpenAiCompatibleParams(
   provider: OpenAiCompatible,
@@ -136,6 +182,8 @@ export function buildOpenAiCompatibleParams(
     params.thinking = { type: "disabled" };
   } else if (provider === "gemini") {
     params.max_tokens = Math.max(request.maxTokens, 8192);
+  } else if (provider === "custom") {
+    params.max_tokens = 8192;
   } else {
     params.max_tokens = request.maxTokens;
   }
@@ -165,9 +213,22 @@ export function pickGeminiModel(ids: string[]): string {
 
 // ─── The call ────────────────────────────────────────────────────────────────
 
+/**
+ * The same request with the tool replaced by an instruction to reply with JSON,
+ * for hosts that don't support (forced) tool calls. Routes read the reply with parseModelJson.
+ */
+export function jsonInsteadOfTool(request: AiAdapterRequest): AiAdapterRequest {
+  if (!request.tool) return request;
+  return {
+    ...request,
+    tool: undefined,
+    system: `${request.system}\n\nReply with one JSON object and nothing else. It must match this JSON Schema:\n${JSON.stringify(request.tool.schema)}`,
+  };
+}
+
 /** Calls the provider; every failure becomes a CoronerError with a user-safe message */
 export async function callAi(
-  provider: AiProvider,
+  provider: AiBackend,
   apiKey: string,
   request: AiAdapterRequest
 ): Promise<AiAdapterResponse> {
@@ -219,14 +280,31 @@ async function callOpenAiCompatible(
   apiKey: string,
   request: AiAdapterRequest
 ): Promise<AiAdapterResponse> {
-  const baseURL = OPENAI_COMPATIBLE_BASE_URL[provider];
+  const baseURL = provider === "custom" ? request.baseURL : OPENAI_COMPATIBLE_BASE_URL[provider];
+  if (provider === "custom" && !baseURL) {
+    throw new CoronerError(
+      "The coroner's address is missing. Set AI_BASE_URL on the server, then try again."
+    );
+  }
   const client = new OpenAI({ apiKey, ...(baseURL ? { baseURL } : {}) });
   const model =
     provider === "gemini" ? await geminiModelFor(apiKey, request.model) : request.model;
+  const create = (req: AiAdapterRequest) =>
+    client.chat.completions.create(
+      buildOpenAiCompatibleParams(provider, model, req) as unknown as OpenAI.ChatCompletionCreateParamsNonStreaming
+    );
 
-  const completion = await client.chat.completions.create(
-    buildOpenAiCompatibleParams(provider, model, request) as unknown as OpenAI.ChatCompletionCreateParamsNonStreaming
-  );
+  let completion;
+  try {
+    completion = await create(request);
+  } catch (err) {
+    // Some hosts reject tool calls (or forcing one) with a 400. Ask once for
+    // plain JSON instead; a bad key (Google answers 400 for that too) is not retried.
+    const toolRejected =
+      request.tool && err instanceof OpenAI.BadRequestError && !/api key/i.test(err.message);
+    if (!toolRejected) throw err;
+    completion = await create(jsonInsteadOfTool(request));
+  }
   const message = completion.choices[0]?.message;
 
   if (request.tool) {
@@ -269,7 +347,7 @@ async function geminiModelFor(apiKey: string, fallback: string): Promise<string>
  * Maps any SDK or network failure to a CoronerError. Logs only the error name
  * and status: some providers echo part of a rejected key in their message.
  */
-function toCoronerError(err: unknown, provider: AiProvider): CoronerError {
+function toCoronerError(err: unknown, provider: AiBackend): CoronerError {
   if (err instanceof CoronerError) return err;
 
   const status =

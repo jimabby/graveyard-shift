@@ -134,3 +134,10 @@ Where the build differs from the spec, and why:
 - **Settings panel:** the panel's draft state lives in a child component that mounts each time the panel opens, so it starts from the saved settings even though they load asynchronously.
 - **Tests:** the six properties in Requirement 10, plus properties for `buildOpenAiCompatibleParams` and an example test for the Gemini model choice.
 - **Not verified with real keys:** each provider was called through `/api/parse-rejection` with a fake key, and each returned the in-character "credentials were refused" message (HTTP 401). That confirms the endpoints, SDK wiring and error mapping for all four providers, but not the model names or tool settings, which providers check after the key. Run one real request per provider before relying on it.
+
+### Added after the spec (2026-12-02, Claude Code)
+
+- **Server fallback can be any OpenAI-compatible service.** When `AI_BASE_URL`, `AI_MODEL` and `AI_API_KEY` are all set, they are used instead of `ANTHROPIC_API_KEY`, so the demo can run on a DeepSeek model hosted by an inference cloud. A user's own key still wins. The choice is the pure, tested `resolveAiTarget`, which uses `resolveApiKey` and `selectProvider` inside; routes call it instead of those two directly.
+- **The custom service gets 8,192 output tokens and no provider-specific fields**, since its quirks are unknown.
+- **Tool-call fallback:** if an OpenAI-compatible host answers a tool request with HTTP 400, the call is retried once with the schema in the system prompt (`jsonInsteadOfTool`) and the reply is read as JSON. `parseModelJson` now also skips `<think>` blocks and words around the JSON object.
+- **Checked:** with `AI_BASE_URL` set to Nebius Token Factory and a fake key, `/api/parse-rejection` returned the "credentials were refused" message, so the custom path reaches the host. Not checked with a real key.

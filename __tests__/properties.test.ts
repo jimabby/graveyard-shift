@@ -1135,3 +1135,100 @@ describe("pickGeminiModel", () => {
     expect(pickGeminiModel(["gemini-2.5-pro"])).toBe("");
   });
 });
+
+// â”€â”€â”€ Server fallback: any OpenAI-compatible service â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+
+import { resolveAiTarget, jsonInsteadOfTool, DEFAULT_MODEL } from "@/lib/aiProvider";
+
+describe("resolveAiTarget", () => {
+  const keyArb = fc.string({ minLength: 1, maxLength: 40 });
+  const maybeArb = fc.option(keyArb, { nil: undefined });
+  const envArb = fc.record({
+    ANTHROPIC_API_KEY: maybeArb,
+    AI_BASE_URL: maybeArb,
+    AI_MODEL: maybeArb,
+    AI_API_KEY: maybeArb,
+  });
+
+  it("a user key always wins, with the provider the user chose", () => {
+    fc.assert(
+      fc.property(keyArb, fc.constantFrom(...AI_PROVIDERS), envArb, (userKey, provider, env) => {
+        expect(resolveAiTarget(userKey, provider, env)).toEqual({
+          provider,
+          apiKey: userKey,
+          model: DEFAULT_MODEL[provider],
+        });
+      })
+    );
+  });
+
+  it("without a user key, a complete AI_* setting beats ANTHROPIC_API_KEY", () => {
+    fc.assert(
+      fc.property(keyArb, keyArb, keyArb, maybeArb, (base, model, key, anthropic) => {
+        const env = { AI_BASE_URL: base, AI_MODEL: model, AI_API_KEY: key, ANTHROPIC_API_KEY: anthropic };
+        expect(resolveAiTarget(undefined, "openai", env)).toEqual({
+          provider: "custom",
+          apiKey: key,
+          model,
+          baseURL: base,
+        });
+      })
+    );
+  });
+
+  it("an incomplete AI_* setting is ignored: Anthropic if its key is set, otherwise null", () => {
+    fc.assert(
+      fc.property(envArb, maybeArb, (env, anthropic) => {
+        fc.pre(!(env.AI_BASE_URL && env.AI_MODEL && env.AI_API_KEY));
+        const target = resolveAiTarget(undefined, undefined, { ...env, ANTHROPIC_API_KEY: anthropic });
+        if (anthropic) {
+          expect(target).toEqual({ provider: "anthropic", apiKey: anthropic, model: DEFAULT_MODEL.anthropic });
+        } else {
+          expect(target).toBeNull();
+        }
+      })
+    );
+  });
+});
+
+describe("custom service requests", () => {
+  const tool = { name: "parse_rejection", description: "d", schema: { type: "object", properties: { a: { type: "string" } } } };
+
+  it("sends exactly 8192 max_tokens and no provider-specific fields", () => {
+    fc.assert(
+      fc.property(fc.integer({ min: 1, max: 20000 }), (maxTokens) => {
+        const p = buildOpenAiCompatibleParams("custom", "deepseek-ai/DeepSeek-V4.1-Flash", {
+          model: "x", system: "s", userMessage: "u", maxTokens,
+        });
+        expect(p.max_tokens).toBe(8192);
+        expect(p.thinking).toBeUndefined();
+        expect(p.reasoning_effort).toBeUndefined();
+        expect(p.max_completion_tokens).toBeUndefined();
+      })
+    );
+  });
+
+  it("jsonInsteadOfTool drops the tool and puts its schema in the system prompt", () => {
+    const req = { model: "m", system: "Be kind.", userMessage: "u", maxTokens: 10, tool };
+    const json = jsonInsteadOfTool(req);
+    expect(json.tool).toBeUndefined();
+    expect(json.system.startsWith("Be kind.")).toBe(true);
+    expect(json.system).toContain(JSON.stringify(tool.schema));
+    expect(jsonInsteadOfTool({ ...req, tool: undefined })).toEqual({ ...req, tool: undefined });
+  });
+});
+
+describe("parseModelJson â€” replies from reasoning models", () => {
+  it("ignores <think> blocks and words around the JSON object", () => {
+    fc.assert(
+      fc.property(
+        fc.dictionary(fc.string({ minLength: 1, maxLength: 8 }), fc.oneof(fc.string(), fc.integer(), fc.boolean())),
+        fc.string().filter((s) => !s.includes("{") && !s.includes("}")),
+        (obj, words) => {
+          const text = `<think>Let me consider {this} carefully.</think>\n${words}\n${JSON.stringify(obj)}\n${words}`;
+          expect(parseModelJson(text)).toEqual(obj);
+        }
+      )
+    );
+  });
+});
