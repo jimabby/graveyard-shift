@@ -154,14 +154,14 @@ export const VERDICT_SCHEMA = {
     verdict: {
       type: "string",
       description:
-        "Two or three sentences in the coroner's voice: what keeps killing these applications, citing how many of the cases share it.",
+        "Two or three short sentences (at most 60 words) in the coroner's voice: what keeps killing these applications, citing how many of the cases share it.",
     },
     advice: {
       type: "array",
       items: { type: "string" },
       minItems: 3,
       maxItems: 3,
-      description: "Exactly 3 concrete actions that would break the pattern.",
+      description: "Exactly 3 concrete actions that would break the pattern, each at most 25 words.",
     },
   },
   required: ["pattern", "verdict", "advice"],
