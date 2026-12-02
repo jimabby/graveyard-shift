@@ -110,11 +110,11 @@ Graveyard Shift ships with a server-side `ANTHROPIC_API_KEY` so the demo works w
 2. `app/api/follow-up/route.ts` SHALL apply the same substitution as requirement 6.1.
 3. `app/api/parse-rejection/route.ts` (from the rejection-email-intake spec) SHALL be written using `callAi` from the start; it SHALL NOT instantiate an SDK client directly.
 4. The model names passed to `callAi` SHALL be the per-provider defaults defined in `lib/aiProvider.ts` and exported as `DEFAULT_MODEL: Record<AiProvider, string>`:
-   - `anthropic`: `"claude-opus-4-5"`
-   - `openai`: `"gpt-4o"`
-   - `gemini`: `"gemini-2.0-flash"`
-   - `deepseek`: `"deepseek-chat"`
-5. Routes SHALL pass `DEFAULT_MODEL[provider]` as the `model` field in `AiAdapterRequest`.
+   - `anthropic`: `"claude-sonnet-5-5"`
+   - `openai`: `"gpt-5"`
+   - `gemini`: `"gemini-2.5-flash"` (a fallback: the newest stable Flash model the key can use is looked up on each call)
+   - `deepseek`: `"deepseek-flash"`
+5. Routes SHALL pass the `model` of the target returned by `resolveAiTarget` as the `model` field in `AiAdapterRequest`. For a user key that is `DEFAULT_MODEL[provider]`; for the server's Anthropic key it is `DEFAULT_MODEL.anthropic`; for the server's custom service it is `AI_MODEL`.
 6. `missingKeyResponse` in `lib/apiHelpers.ts` SHALL continue to exist but its check for `process.env.ANTHROPIC_API_KEY` SHALL be superseded in routes that use `resolveApiKey`; `missingKeyResponse` SHALL remain for any path that has not yet been migrated.
 
 ---

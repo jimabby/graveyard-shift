@@ -25,7 +25,7 @@ route handler
     → "openai"
          │
          ▼
-callAi("openai", "sk-…", { model: "gpt-4o", … })
+callAi("openai", "sk-…", { model: "gpt-5", … })
   → OpenAI-compatible adapter
   → openai package, baseURL = https://api.openai.com/v1
   → returns { type: "tool_result", result: { … } }
@@ -90,10 +90,10 @@ export type AiAdapterResponse =
 
 ```ts
 export const DEFAULT_MODEL: Record<AiProvider, string> = {
-  anthropic: "claude-opus-4-5",
-  openai:    "gpt-4o",
-  gemini:    "gemini-2.0-flash",
-  deepseek:  "deepseek-chat",
+  anthropic: "claude-sonnet-5-5",
+  openai:    "gpt-5",
+  gemini:    "gemini-2.5-flash",   // fallback; the newest stable Flash model is looked up per call
+  deepseek:  "deepseek-flash",
 };
 ```
 
@@ -219,17 +219,18 @@ const noKey = missingKeyResponse();
 if (noKey) return noKey;
 // …
 const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
-const response = await client.messages.create({ model: "claude-opus-4-5", … });
+const response = await client.messages.create({ model: "claude-sonnet-5-5", … });
 ```
 
 **After:**
 ```ts
-const key = resolveApiKey(body.userApiKey, process.env.ANTHROPIC_API_KEY);
-if (!key) return missingKeyResponse();
-const provider = selectProvider(body.provider, !!body.userApiKey);
+// resolveAiTarget uses resolveApiKey and selectProvider inside (see "Added after the spec")
+const target = resolveAiTarget(userKeyFrom(body), providerFrom(body), process.env);
+if (!target) return missingKeyResponse();
 // …
-const response = await callAi(provider, key, {
-  model: DEFAULT_MODEL[provider],
+const response = await callAi(target.provider, target.apiKey, {
+  model: target.model,
+  baseURL: target.baseURL,
   system: "…",
   userMessage: "…",
   maxTokens: 16000,

@@ -1,0 +1,14 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Run tests after each spec task",
+      "trigger": "PostTaskExecution",
+      "description": "Runs npm run test after every spec task finishes.",
+      "action": {
+        "type": "command",
+        "command": "npm run test"
+      }
+    }
+  ]
+}

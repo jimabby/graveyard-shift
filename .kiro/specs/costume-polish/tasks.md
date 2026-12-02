@@ -113,7 +113,7 @@ Five clean-up areas, ordered so that the token foundation lands first (Tasks 1�
   - _Requirements: 5.1–5.4_
 
 - [x] 13. Fix `aria-label` on tombstones and ghosts, and fix Modal focus management
-  - **Tombstone aria-label**: add a `tombstoneAriaLabel(app)` helper function at the top of `Tombstone.tsx` that constructs the steering-format label: `"Grave: {role} at {company}, {rejected|ghosted} {formatLocalDate(dateOfDeath)}"`, appending `", ready to resurrect"` when `isReadyToResurrect(app)`. Use `app.status === "Ghosted" ? "ghosted" : "rejected"` for the verb.
+  - **Tombstone aria-label**: add an exported `tombstoneAriaLabel(app, risen = false, today?)` helper function at the top of `Tombstone.tsx` that constructs the steering-format label: `"Grave: {role} at {company}, {rejected|ghosted} {formatLocalDate(dateOfDeath)}"`, appending `", risen again as a new application"` when `risen`, otherwise `", ready to resurrect"` when `isReadyToResurrect(app, today)`. Use `app.status === "Ghosted" ? "ghosted" : "rejected"` for the verb.
   - **GhostFigure aria-label**: change to `"Ghost: {role} at {company}, silent {daysSilent} days"`. (Note: `daysSilent` is already computed inside the component.)
   - **Rise indicator**: change `aria-label="Ready to resurrect"` on the Rise div to `aria-hidden="true"`.
   - **Modal.tsx — `initialFocusSelector` prop**: add `initialFocusSelector?: string` to `ModalProps`. In the focus `useEffect`, attempt `dialog.querySelector<HTMLElement>(initialFocusSelector)` first; fall back to `first`. Change the effect's dependency array from `[onClose]` to `[]`.
@@ -167,3 +167,8 @@ Where the build differs from the spec, and why:
 - **Focus return (6.3):** `openModal` records the opener only when no dialog is open, so a dialog opened from inside another (autopsy → edit) returns focus to the original tombstone or button, not to a button that no longer exists.
 - **Other accessibility fixes found on the way:** form labels now wrap their inputs (they were not associated before); the resurrection checklist shows a focus ring on its hidden checkboxes; checked checklist items no longer fade below 4.5:1 through opacity; the dashboard shows a message instead of a blank page when there are no graves; the ghost modal now shows an error when a redraft fails.
 - **Verification (Requirement 7):** `npm run lint`, `npm run test` (52 tests, run in Sydney and New York time) and `npm run build` all pass.
+
+### Updated after the build (2026-12-02)
+Reviewed against the code. The colour tokens in `tailwind.config.ts` still match the design's token table, and the tombstone, modal and focus work is as described. What changed:
+- **Tombstone label (Requirement 4.1):** `tombstoneAriaLabel` is exported and takes `risen` and `today`. A grave that has risen is announced as ", risen again as a new application" and never as ready to resurrect, and readiness is judged on the day shown (so the label is right while walking through time). The date in the label is the saved `dateOfDeath`. The edit form can now correct it, so the label follows the correction.
+- **Tombstone style after an edit:** the stone's style comes from `stageOfDeath`, and an edit now sets `stageOfDeath` to the edited stage, so correcting the stage changes the stone. No requirement here changed.

@@ -212,13 +212,19 @@ Kiro reads steering files automatically on every task. Each file is scoped:
 
 ### Hooks — automated checks on save
 
-Two hooks are defined in `.kiro/hooks/`:
+Five hooks are defined in `.kiro/hooks/`. The file-save hooks run when Kiro's agent saves or edits a file, not when you save by hand in the editor.
 
-**`spooky-ui-lint.json`** fires an agent on every `.tsx` save in `components/` or `app/`. The agent reads the saved file against `spooky-ui.md` and reports violations in four categories: inline hex colours, text below minimum size, missing aria-labels on tombstones and ghosts, and animations not guarded by `prefers-reduced-motion`. It lists problems without touching files.
+**`spooky-ui-lint.json`** fires an agent whenever the agent saves a `.tsx` file in `components/` or `app/`. The agent reads the saved file against `spooky-ui.md` and reports violations in four categories: inline hex colours, text below minimum size, missing aria-labels on tombstones and ghosts, and animations not guarded by `prefers-reduced-motion`. It lists problems without touching files.
 
-**`test-on-save.json`** runs `npm run test` whenever a file in `lib/` or `__tests__/` is saved, so a failing property and its fast-check counterexample show up straight away.
+**`test-on-save.json`** runs `npm run test` whenever the agent saves a file in `lib/` or `__tests__/`, so a failing property and its fast-check counterexample show up straight away.
 
-The hooks were added late (`e5b3bf9`), after most of the code existed, so there is no record of them catching anything yet. The problems the UI hook looks for (invalid colours, 9px text, unlabelled tombstones) are exactly what the `costume-polish` spec then fixed.
+**`test-after-task.json`** runs `npm run test` after every spec task finishes (the `PostTaskExecution` trigger).
+
+**`api-route-check.json`** fires an agent when the agent saves an `app/api/**/route.ts` file. The agent checks the route against `api-routes.md`: it resolves the key with `resolveAiTarget`, calls `limitServerKey`, caps input with `capText` or a sanitiser, calls the model only through `callAi`, validates the answer, and returns errors through `coronerErrorResponse`. It lists the problems and does not edit the file.
+
+**`omens-key-check.json`** fires an agent when the agent saves a `.tsx` file in `components/graveyard/`. The agent compares the "Reading the omens" list in `GraveyardScene.tsx` with the omens in `spooky-ui.md` and lists any mismatch without editing.
+
+The first two hooks were added late (`e5b3bf9`), after most of the code existed, so there is no record of them catching anything yet. The problems the UI hook looks for (invalid colours, 9px text, unlabelled tombstones) are exactly what the `costume-polish` spec then fixed.
 
 ### Another AI assistant, part 1: a round of bug fixes
 

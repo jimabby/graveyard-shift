@@ -56,7 +56,7 @@ Manual entry is unchanged. This is an optional fast path, not a replacement.
 2. THE route SHALL call `missingKeyResponse()` before any other work and return its result if non-null.
 3. THE route SHALL read `body.email` and cap it with `capText(body.email, MAX_LONG_TEXT)` before using it.
 4. WHEN `body.email` is empty after capping, THE route SHALL return HTTP 400 via `coronerErrorResponse`.
-5. THE route SHALL call Claude with `model: "claude-opus-4-5"`, `max_tokens: 1024`, tool use with a single `parse_rejection` tool, and `tool_choice: { type: "auto" }`.
+5. THE route SHALL call `callAi` with the model of the resolved target (`claude-sonnet-5-5` for the server's Anthropic key), `maxTokens: 1024`, and a single `parse_rejection` tool. The Anthropic adapter sends `tool_choice: { type: "auto" }`; a text answer is read with `parseModelJson`.
 6. THE tool input schema SHALL define these fields, all optional strings: `company`, `role`, `stageReached` (one of the four `ApplicationStage` values or empty), `rejectionDate` (`YYYY-MM-DD` or empty), and `confidence` (`"high" | "medium" | "low"`).
 7. THE system prompt SHALL instruct Claude to extract only facts stated in the email; leave a field empty string if the email does not state it; never invent company names, roles, or dates.
 8. WHEN Claude returns a tool-use block, THE route SHALL call `validateParsedRejection` on the result. If validation fails, THE route SHALL return HTTP 500 via `coronerErrorResponse`.
@@ -143,10 +143,10 @@ Manual entry is unchanged. This is an optional fast path, not a replacement.
 
 #### Acceptance Criteria
 
-1. WHEN the edit form (`ApplicationForm` with `initial` set) shows a status of `"Rejected"` or `"Ghosted"` AND the application does not already have a `dateOfDeath`, THE form SHALL render a "Date of Death" date input.
-2. THE date input SHALL default to `getLocalDateString()` (not hardcoded to any other date).
-3. WHEN the user submits the edit form with a terminal status and no prior `dateOfDeath`, THE patch SHALL include `dateOfDeath` equal to the value from that input, `stageOfDeath` equal to the selected stage, and `resurrectionDate` computed from `dateOfDeath` and `cooldownMonths`.
-4. WHEN the application already has a `dateOfDeath`, THE existing value SHALL be preserved and no date picker SHALL be shown for `dateOfDeath` (preserving the existing behaviour).
+1. WHEN the edit form (`ApplicationForm` with `initial` set) shows a status of `"Rejected"` or `"Ghosted"`, THE form SHALL render a required "Date of Death" date input, whether or not the application already has a `dateOfDeath`.
+2. THE date input SHALL start from the application's recorded `dateOfDeath`, or from `getLocalDateString()` when it has none (an edit that kills an active application).
+3. WHEN the user submits the edit form with a terminal status, THE patch SHALL include `dateOfDeath` equal to the value from that input, `stageOfDeath` equal to the selected stage, and `resurrectionDate` computed from `dateOfDeath` and `cooldownMonths`.
+4. WHEN the user does not change the date, THE existing `dateOfDeath` SHALL be kept. WHEN the user corrects it, THE corrected date SHALL be saved. THE date SHALL pass `deathDateProblem` (not after today, not before `dateApplied`).
 5. THE change is confined to the edit path (`isEdit === true`) in `ApplicationForm`. The new-application path already handles this via the `"Rejected"` status branch.
 
 ---

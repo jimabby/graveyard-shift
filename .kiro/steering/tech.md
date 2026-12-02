@@ -31,7 +31,10 @@ Custom colors live under the `grave` namespace: `grave-bg`, `grave-dark`, `grave
 
 Custom font families: `font-spooky` (IM Fell English SC), `font-body` (IM Fell English), `font-mono` (Courier Prime).
 
-Custom animations: `fog-drift`, `fog-drift-2`, `ghost-float`, `grave-glow`, `moon-pulse`, `flicker`.
+Custom animations (all stop under `prefers-reduced-motion`, see `globals.css`):
+- Scene: `fog-drift`, `fog-drift-2`, `ghost-float`, `grave-glow`, `moon-pulse`, `flicker`.
+- Omens: `claw`, `lightning`, `ecg`, `drip`, `drop`, `blink`, `flap`, `fly`, `wisp`, `phase`, `dawn`, `sunrise`.
+- Interface feedback: `tremble`, `rise`, `fade-in`.
 
 ## Common commands
 

@@ -89,6 +89,8 @@ The UI code violates `spooky-ui.md` in four concrete ways: inline hex strings in
    - For a `Ghosted` application with a `dateOfDeath`: `"Grave: {role} at {company}, ghosted {formatLocalDate(dateOfDeath)}"`.
    - For a grave without a `dateOfDeath` (should not occur in practice, but guard it): `"Grave: {role} at {company}"`.
    - When the grave is ready to resurrect, append `", ready to resurrect"` to the label.
+   - When the grave has already risen as a new application, append `", risen again as a new application"` instead (a risen grave is never announced as ready to resurrect).
+   - `{formatLocalDate(dateOfDeath)}` is the date as last saved, so a date of death corrected in the edit form is announced as corrected.
 2. The `GhostFigure` button's `aria-label` SHALL follow this format:
    - `"Ghost: {role} at {company}, silent {daysSilent} days"`.
 3. Both labels SHALL use `formatLocalDate` from `lib/types.ts` for any displayed date, in its default format (month day, year).

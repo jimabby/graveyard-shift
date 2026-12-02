@@ -1,0 +1,15 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "API Route Check on Save",
+      "trigger": "PostFileSave",
+      "description": "Runs when the agent saves an app/api route.ts file. Checks it against .kiro/steering/api-routes.md and lists the problems without editing.",
+      "matcher": "app[\\\\/]api[\\\\/].*route\\.ts$",
+      "action": {
+        "type": "agent",
+        "prompt": "An API route file was just saved. Do not modify any files.\n\n1. Read the saved route file.\n2. Read `.kiro/steering/api-routes.md`.\n3. Check the route against it, in particular:\n   - It calls `resolveAiTarget(userKeyFrom(body), providerFrom(body), process.env)` and returns `missingKeyResponse()` when the result is null.\n   - It calls `limitServerKey(request.headers, body)` right after resolving the target.\n   - Every user-supplied text field goes through `capText` (`MAX_SHORT_TEXT` or `MAX_LONG_TEXT`), and every client list goes through a sanitiser such as `sanitiseVerdictCases`.\n   - It calls the model only through `callAi` with `model`, `baseURL`, `system`, `userMessage` and `maxTokens`, and never imports `@anthropic-ai/sdk` or `openai`.\n   - It accepts a `text` response as well as a `tool_result` (via `parseModelJson`), and validates the structured answer with its validator (`validateAutopsyReport`, `validateParsedRejection` or `validateVerdict`).\n   - User-facing failures are thrown as `CoronerError` with a coroner-voice message, and the `catch` returns `coronerErrorResponse(err, \"<Route name>\")`, with no hand-built `NextResponse.json({ error })`.\n   - It never logs the request body or the key, and does no persistence.\n4. List each problem with the rule broken and the line number. If there are none, say so briefly.\n5. Do not edit any file."
+      }
+    }
+  ]
+}

@@ -118,6 +118,7 @@ export function buildResurrectedApplication(
   checklist: boolean[]
 ): Omit<Application, 'id'>
 ```
+`buildResurrectedApplication` copies `company`, `role` and `cooldownMonths` from the grave, sets `dateApplied` to today, `stage` to `"Applied"` (not the stage the grave died at), `status` to `"Active"`, `parentGraveId` to the grave's id and `preventionPlanChecklist` to the checklist, and leaves `notes` and `rejectionEmail` empty. When the grave has an autopsy it also sets `preventionPlan` to a new array copied from `autopsy.preventionPlan`, so the plan survives the grave being deleted.
 
 `NewApplicationFields` is a plain interface covering form state: `company`, `role`, `dateApplied`, `stage`, `status`, `notes`, `rejectionEmail`, `cooldownMonths`, and an optional `rejectionDate` (used when status is `"Rejected"`).
 
@@ -151,10 +152,10 @@ export interface ExportPayload {
 }
 
 export function exportData(applications: Application[]): ExportPayload
-export function importData(payload: ExportPayload): Application[]
+export function importData(payload: unknown): Application[]
 ```
 
-These are pure, synchronous serialization helpers. `exportData` wraps the array in an `ExportPayload` object. `importData` extracts it and returns the array. IndexedDB I/O is handled separately by callers. Both live in `lib/types.ts` (or a new `lib/export.ts` — see Data Models section for the rationale).
+These are pure, synchronous serialization helpers. `exportData` wraps the array in an `ExportPayload` object. `importData` reads a parsed export file: it throws unless the payload is `{ applications: [...] }`, then checks every record. A record's `id` is removed (Dexie assigns new ones). A record with a missing or malformed required field (`company`, `role`, `dateApplied`, `stage`, `status`, `lastUpdated`) is skipped. Malformed optional fields are dropped without failing the record; valid ones are kept, including `dateOfDeath`, `stageOfDeath`, `resurrectionDate`, `autopsy`, `parentGraveId`, `preventionPlan` (an array of strings), `preventionPlanChecklist` and `ghostFollowUpDraft`. IndexedDB I/O is handled separately by callers. Both live in `lib/types.ts` (or a new `lib/export.ts` — see Data Models section for the rationale).
 
 ---
 
@@ -233,7 +234,7 @@ All five event handlers that mutate status are refactored to use the new Status_
 | `handleMarkAlive` | `buildMarkAlivePatch` |
 | `handleResurrect` | `buildResurrectedApplication` |
 
-Cooldown recalculation (Requirement 3): In `handleSaveApplication` for edits, if `dateOfDeath` is present and `cooldownMonths` changed, `resurrectionDate` is recalculated via `computeResurrectionDate(dateOfDeath, newCooldownMonths)`.
+Cooldown recalculation (Requirement 3): `ApplicationForm` builds the edit patch, so the recalculation happens there, not in `handleSaveApplication`, which writes the patch unchanged. For a Grave (status `Rejected` or `Ghosted`) the form shows a "Date of Death" input starting from the recorded date and validated by `deathDateProblem`. The patch sets `dateOfDeath` to that value, `stageOfDeath` to the selected stage and `resurrectionDate` to `computeResurrectionDate(dateOfDeath, cooldownMonths)`. When an application that had a `dateOfDeath` is saved as something other than a Grave, the patch clears all three death fields.
 
 ---
 
@@ -327,7 +328,7 @@ export interface DashboardStats {
 
 ### Property 6: buildResurrectedApplication fields
 
-*For any* Grave Application with a non-undefined `id` and any `boolean[]` checklist, `buildResurrectedApplication(grave, checklist)` returns a new object with `status === "Active"`, `parentGraveId === grave.id`, `preventionPlanChecklist` deeply equal to `checklist`, and all required `Application` fields present.
+*For any* Grave Application with a non-undefined `id` and any `boolean[]` checklist, `buildResurrectedApplication(grave, checklist)` returns a new object with `status === "Active"`, `stage === "Applied"`, `parentGraveId === grave.id`, `preventionPlanChecklist` deeply equal to `checklist`, and all required `Application` fields present. When the grave has an autopsy, `preventionPlan` equals `grave.autopsy.preventionPlan` as a new array.
 
 **Validates: Requirements 4.5**
 
@@ -399,7 +400,7 @@ export interface DashboardStats {
 
 ### Property 15: exportData / importData round-trip
 
-*For any* array of `Application` objects `apps`, `importData(exportData(apps))` returns an array deeply equal to `apps`.
+*For any* array of valid `Application` objects `apps` without an `id`, `importData(exportData(apps))` returns an array deeply equal to `apps`, including `preventionPlan` and `preventionPlanChecklist` where present.
 
 **Validates: Requirements 8.3, 8.4**
 

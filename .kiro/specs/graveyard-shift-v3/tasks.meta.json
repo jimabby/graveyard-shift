@@ -1,0 +1,317 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "1.6 Review untested risen-grave UI and page code (code review, no test)": [
+      {
+        "executionId": "7d0e7363-e589-4957-a429-a9d3b7abf50c",
+        "chatSessionId": "sess_8a76463d-0fda-44b6-ac80-5e3a4a8e7082",
+        "timestamp": 1796202398660
+      },
+      {
+        "executionId": "7d0e7363-e589-4957-a429-a9d3b7abf50c",
+        "chatSessionId": "sess_8a76463d-0fda-44b6-ac80-5e3a4a8e7082",
+        "timestamp": 1796202407905
+      },
+      {
+        "executionId": "7d0e7363-e589-4957-a429-a9d3b7abf50c",
+        "chatSessionId": "sess_8a76463d-0fda-44b6-ac80-5e3a4a8e7082",
+        "timestamp": 1796202634256
+      }
+    ],
+    "2.4 Review untested verdict route and panel (code review, no test)": [
+      {
+        "executionId": "7d0e7363-e589-4957-a429-a9d3b7abf50c",
+        "chatSessionId": "sess_8a76463d-0fda-44b6-ac80-5e3a4a8e7082",
+        "timestamp": 1796202398789
+      },
+      {
+        "executionId": "7d0e7363-e589-4957-a429-a9d3b7abf50c",
+        "chatSessionId": "sess_8a76463d-0fda-44b6-ac80-5e3a4a8e7082",
+        "timestamp": 1796202408011
+      },
+      {
+        "executionId": "7d0e7363-e589-4957-a429-a9d3b7abf50c",
+        "chatSessionId": "sess_8a76463d-0fda-44b6-ac80-5e3a4a8e7082",
+        "timestamp": 1796202634506
+      }
+    ],
+    "3.3 Review untested canvas drawing and save wiring (code review, no test)": [
+      {
+        "executionId": "7d0e7363-e589-4957-a429-a9d3b7abf50c",
+        "chatSessionId": "sess_8a76463d-0fda-44b6-ac80-5e3a4a8e7082",
+        "timestamp": 1796202398941
+      },
+      {
+        "executionId": "7d0e7363-e589-4957-a429-a9d3b7abf50c",
+        "chatSessionId": "sess_8a76463d-0fda-44b6-ac80-5e3a4a8e7082",
+        "timestamp": 1796202408586
+      },
+      {
+        "executionId": "7d0e7363-e589-4957-a429-a9d3b7abf50c",
+        "chatSessionId": "sess_8a76463d-0fda-44b6-ac80-5e3a4a8e7082",
+        "timestamp": 1796202634984
+      }
+    ],
+    "4.3 Review untested time-walk UI (code review, no test)": [
+      {
+        "executionId": "7d0e7363-e589-4957-a429-a9d3b7abf50c",
+        "chatSessionId": "sess_8a76463d-0fda-44b6-ac80-5e3a4a8e7082",
+        "timestamp": 1796202399059
+      },
+      {
+        "executionId": "7d0e7363-e589-4957-a429-a9d3b7abf50c",
+        "chatSessionId": "sess_8a76463d-0fda-44b6-ac80-5e3a4a8e7082",
+        "timestamp": 1796202409371
+      },
+      {
+        "executionId": "7d0e7363-e589-4957-a429-a9d3b7abf50c",
+        "chatSessionId": "sess_8a76463d-0fda-44b6-ac80-5e3a4a8e7082",
+        "timestamp": 1796202635733
+      }
+    ],
+    "5.2 Review untested year panel and the criteria the test only bounds (code review, no test)": [
+      {
+        "executionId": "7d0e7363-e589-4957-a429-a9d3b7abf50c",
+        "chatSessionId": "sess_8a76463d-0fda-44b6-ac80-5e3a4a8e7082",
+        "timestamp": 1796202399191
+      },
+      {
+        "executionId": "7d0e7363-e589-4957-a429-a9d3b7abf50c",
+        "chatSessionId": "sess_8a76463d-0fda-44b6-ac80-5e3a4a8e7082",
+        "timestamp": 1796202409906
+      },
+      {
+        "executionId": "7d0e7363-e589-4957-a429-a9d3b7abf50c",
+        "chatSessionId": "sess_8a76463d-0fda-44b6-ac80-5e3a4a8e7082",
+        "timestamp": 1796202636224
+      }
+    ],
+    "6.4 Review untested speech playback and UI wiring (code review, no test)": [
+      {
+        "executionId": "7d0e7363-e589-4957-a429-a9d3b7abf50c",
+        "chatSessionId": "sess_8a76463d-0fda-44b6-ac80-5e3a4a8e7082",
+        "timestamp": 1796202399347
+      },
+      {
+        "executionId": "7d0e7363-e589-4957-a429-a9d3b7abf50c",
+        "chatSessionId": "sess_8a76463d-0fda-44b6-ac80-5e3a4a8e7082",
+        "timestamp": 1796202639399
+      },
+      {
+        "executionId": "7d0e7363-e589-4957-a429-a9d3b7abf50c",
+        "chatSessionId": "sess_8a76463d-0fda-44b6-ac80-5e3a4a8e7082",
+        "timestamp": 1796202688992
+      }
+    ],
+    "7.1 Review carved epitaph code (code review, no test; the suite has no property for it except the `playChisel` no-op inside the \"sound\" test)": [
+      {
+        "executionId": "7d0e7363-e589-4957-a429-a9d3b7abf50c",
+        "chatSessionId": "sess_8a76463d-0fda-44b6-ac80-5e3a4a8e7082",
+        "timestamp": 1796202399496
+      },
+      {
+        "executionId": "7d0e7363-e589-4957-a429-a9d3b7abf50c",
+        "chatSessionId": "sess_8a76463d-0fda-44b6-ac80-5e3a4a8e7082",
+        "timestamp": 1796202640486
+      },
+      {
+        "executionId": "7d0e7363-e589-4957-a429-a9d3b7abf50c",
+        "chatSessionId": "sess_8a76463d-0fda-44b6-ac80-5e3a4a8e7082",
+        "timestamp": 1796202690594
+      }
+    ],
+    "8.1 Review dawn code (code review, no test)": [
+      {
+        "executionId": "7d0e7363-e589-4957-a429-a9d3b7abf50c",
+        "chatSessionId": "sess_8a76463d-0fda-44b6-ac80-5e3a4a8e7082",
+        "timestamp": 1796202399593
+      },
+      {
+        "executionId": "7d0e7363-e589-4957-a429-a9d3b7abf50c",
+        "chatSessionId": "sess_8a76463d-0fda-44b6-ac80-5e3a4a8e7082",
+        "timestamp": 1796202641287
+      },
+      {
+        "executionId": "7d0e7363-e589-4957-a429-a9d3b7abf50c",
+        "chatSessionId": "sess_8a76463d-0fda-44b6-ac80-5e3a4a8e7082",
+        "timestamp": 1796202688323
+      }
+    ],
+    "9.5 Review untested reminder UI (code review, no test)": [
+      {
+        "executionId": "7d0e7363-e589-4957-a429-a9d3b7abf50c",
+        "chatSessionId": "sess_8a76463d-0fda-44b6-ac80-5e3a4a8e7082",
+        "timestamp": 1796202399694
+      },
+      {
+        "executionId": "7d0e7363-e589-4957-a429-a9d3b7abf50c",
+        "chatSessionId": "sess_8a76463d-0fda-44b6-ac80-5e3a4a8e7082",
+        "timestamp": 1796202641774
+      },
+      {
+        "executionId": "7d0e7363-e589-4957-a429-a9d3b7abf50c",
+        "chatSessionId": "sess_8a76463d-0fda-44b6-ac80-5e3a4a8e7082",
+        "timestamp": 1796202691175
+      }
+    ],
+    "10.2 Review untested server-key wiring (code review, no test)": [
+      {
+        "executionId": "7d0e7363-e589-4957-a429-a9d3b7abf50c",
+        "chatSessionId": "sess_8a76463d-0fda-44b6-ac80-5e3a4a8e7082",
+        "timestamp": 1796202399795
+      },
+      {
+        "executionId": "7d0e7363-e589-4957-a429-a9d3b7abf50c",
+        "chatSessionId": "sess_8a76463d-0fda-44b6-ac80-5e3a4a8e7082",
+        "timestamp": 1796202642419
+      },
+      {
+        "executionId": "7d0e7363-e589-4957-a429-a9d3b7abf50c",
+        "chatSessionId": "sess_8a76463d-0fda-44b6-ac80-5e3a4a8e7082",
+        "timestamp": 1796202689818
+      }
+    ],
+    "11.3 Review untested form and toolbar behaviour (code review, no test)": [
+      {
+        "executionId": "7d0e7363-e589-4957-a429-a9d3b7abf50c",
+        "chatSessionId": "sess_8a76463d-0fda-44b6-ac80-5e3a4a8e7082",
+        "timestamp": 1796202399905
+      },
+      {
+        "executionId": "7d0e7363-e589-4957-a429-a9d3b7abf50c",
+        "chatSessionId": "sess_8a76463d-0fda-44b6-ac80-5e3a4a8e7082",
+        "timestamp": 1796202694742
+      },
+      {
+        "executionId": "7d0e7363-e589-4957-a429-a9d3b7abf50c",
+        "chatSessionId": "sess_8a76463d-0fda-44b6-ac80-5e3a4a8e7082",
+        "timestamp": 1796202732029
+      }
+    ],
+    "12.3 Review untested late-answer handling and follow-up route (code review, no test)": [
+      {
+        "executionId": "7d0e7363-e589-4957-a429-a9d3b7abf50c",
+        "chatSessionId": "sess_8a76463d-0fda-44b6-ac80-5e3a4a8e7082",
+        "timestamp": 1796202399999
+      },
+      {
+        "executionId": "7d0e7363-e589-4957-a429-a9d3b7abf50c",
+        "chatSessionId": "sess_8a76463d-0fda-44b6-ac80-5e3a4a8e7082",
+        "timestamp": 1796202695559
+      },
+      {
+        "executionId": "7d0e7363-e589-4957-a429-a9d3b7abf50c",
+        "chatSessionId": "sess_8a76463d-0fda-44b6-ac80-5e3a4a8e7082",
+        "timestamp": 1796202733072
+      }
+    ],
+    "13.2 Review sample data construction (code review, no test)": [
+      {
+        "executionId": "7d0e7363-e589-4957-a429-a9d3b7abf50c",
+        "chatSessionId": "sess_8a76463d-0fda-44b6-ac80-5e3a4a8e7082",
+        "timestamp": 1796202400094
+      },
+      {
+        "executionId": "7d0e7363-e589-4957-a429-a9d3b7abf50c",
+        "chatSessionId": "sess_8a76463d-0fda-44b6-ac80-5e3a4a8e7082",
+        "timestamp": 1796202696377
+      },
+      {
+        "executionId": "7d0e7363-e589-4957-a429-a9d3b7abf50c",
+        "chatSessionId": "sess_8a76463d-0fda-44b6-ac80-5e3a4a8e7082",
+        "timestamp": 1796202733618
+      }
+    ],
+    "1. Verify risen graves (Requirements 1, 2, 3)": [
+      {
+        "executionId": "7d0e7363-e589-4957-a429-a9d3b7abf50c",
+        "chatSessionId": "sess_8a76463d-0fda-44b6-ac80-5e3a4a8e7082",
+        "timestamp": 1796202634349
+      }
+    ],
+    "2. Verify the coroner's verdict (Requirements 4, 5)": [
+      {
+        "executionId": "7d0e7363-e589-4957-a429-a9d3b7abf50c",
+        "chatSessionId": "sess_8a76463d-0fda-44b6-ac80-5e3a4a8e7082",
+        "timestamp": 1796202634585
+      }
+    ],
+    "3. Verify shareable images (Requirement 6)": [
+      {
+        "executionId": "7d0e7363-e589-4957-a429-a9d3b7abf50c",
+        "chatSessionId": "sess_8a76463d-0fda-44b6-ac80-5e3a4a8e7082",
+        "timestamp": 1796202635062
+      }
+    ],
+    "4. Verify walk through time (Requirement 7)": [
+      {
+        "executionId": "7d0e7363-e589-4957-a429-a9d3b7abf50c",
+        "chatSessionId": "sess_8a76463d-0fda-44b6-ac80-5e3a4a8e7082",
+        "timestamp": 1796202635821
+      }
+    ],
+    "5. Verify Graveyard Wrapped (Requirement 8)": [
+      {
+        "executionId": "7d0e7363-e589-4957-a429-a9d3b7abf50c",
+        "chatSessionId": "sess_8a76463d-0fda-44b6-ac80-5e3a4a8e7082",
+        "timestamp": 1796202636301
+      }
+    ],
+    "8. Verify dawn for an offer (Requirement 11)": [
+      {
+        "executionId": "7d0e7363-e589-4957-a429-a9d3b7abf50c",
+        "chatSessionId": "sess_8a76463d-0fda-44b6-ac80-5e3a4a8e7082",
+        "timestamp": 1796202688450
+      }
+    ],
+    "6. Verify the coroner's voice (Requirement 9)": [
+      {
+        "executionId": "7d0e7363-e589-4957-a429-a9d3b7abf50c",
+        "chatSessionId": "sess_8a76463d-0fda-44b6-ac80-5e3a4a8e7082",
+        "timestamp": 1796202689067
+      }
+    ],
+    "10. Verify the limit on the shared server key (Requirement 13)": [
+      {
+        "executionId": "7d0e7363-e589-4957-a429-a9d3b7abf50c",
+        "chatSessionId": "sess_8a76463d-0fda-44b6-ac80-5e3a4a8e7082",
+        "timestamp": 1796202689903
+      }
+    ],
+    "7. Verify carved epitaphs (Requirement 10)": [
+      {
+        "executionId": "7d0e7363-e589-4957-a429-a9d3b7abf50c",
+        "chatSessionId": "sess_8a76463d-0fda-44b6-ac80-5e3a4a8e7082",
+        "timestamp": 1796202690659
+      }
+    ],
+    "9. Verify resurrection reminders (Requirement 12)": [
+      {
+        "executionId": "7d0e7363-e589-4957-a429-a9d3b7abf50c",
+        "chatSessionId": "sess_8a76463d-0fda-44b6-ac80-5e3a4a8e7082",
+        "timestamp": 1796202691259
+      }
+    ],
+    "11. Verify form and setting checks (Requirement 14)": [
+      {
+        "executionId": "7d0e7363-e589-4957-a429-a9d3b7abf50c",
+        "chatSessionId": "sess_8a76463d-0fda-44b6-ac80-5e3a4a8e7082",
+        "timestamp": 1796202732109
+      }
+    ],
+    "12. Verify late AI answers and model thinking (Requirements 15, 16)": [
+      {
+        "executionId": "7d0e7363-e589-4957-a429-a9d3b7abf50c",
+        "chatSessionId": "sess_8a76463d-0fda-44b6-ac80-5e3a4a8e7082",
+        "timestamp": 1796202733157
+      }
+    ],
+    "13. Verify sample data (Requirement 17)": [
+      {
+        "executionId": "7d0e7363-e589-4957-a429-a9d3b7abf50c",
+        "chatSessionId": "sess_8a76463d-0fda-44b6-ac80-5e3a4a8e7082",
+        "timestamp": 1796202733688
+      }
+    ]
+  }
+}

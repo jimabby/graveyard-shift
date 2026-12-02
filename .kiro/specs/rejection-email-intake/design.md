@@ -43,7 +43,7 @@ User edits / confirms form → handleSaveApplication → DB
 | `app/page.tsx` | Add `"intake"` to `ModalState`; add `handlePasteEmail`; update `handleMarkRejected` to accept optional `rejectionEmail`; pass `onPasteEmail` to `Toolbar` and `GraveyardScene` |
 | `components/ui/Toolbar.tsx` | Add "✉ Paste Rejection Email" `ToolbarButton`; accept `onPasteEmail` prop |
 | `components/graveyard/GraveyardScene.tsx` | Accept `onPasteEmail` prop; pass it to `EmptyGraveyard` |
-| `components/forms/ApplicationForm.tsx` | Add `initialValues?: Partial<NewApplicationFields>` prop; add date-of-death picker for edits transitioning to terminal status |
+| `components/forms/ApplicationForm.tsx` | Add `initialValues?: Partial<NewApplicationFields>` prop; add date-of-death picker for edits of a Rejected or Ghosted application |
 | `components/modals/AutopsyModal.tsx` | Add optional rejection email textarea to the "Mark as Rejected" picker; update `onMarkRejected` signature to include optional third arg |
 | `__tests__/properties.test.ts` | Add property tests for `validateParsedRejection` and `findMatchingActiveApplication` |
 
@@ -126,9 +126,9 @@ When present, `useState` initialisers prefer `initialValues.*` over the blank de
 
 **2. Date-of-death picker in edit path**
 
-The existing edit path silently writes `getLocalDateString()` as `dateOfDeath` when the status transitions to `Rejected` or `Ghosted`. Replace that with an explicit date input that defaults to `getLocalDateString()`.
+The edit path used to write `getLocalDateString()` silently as `dateOfDeath` when the status changed to `Rejected` or `Ghosted`. It now has an explicit date input. The input starts from `initial?.dateOfDeath ?? getLocalDateString()`, so an edit keeps the recorded date unless the user corrects it. The input is checked with `deathDateProblem`.
 
-Condition for showing the input: `isEdit && (status === "Rejected" || status === "Ghosted") && !initial?.dateOfDeath`.
+Condition for showing the input: `isEdit && (status === "Rejected" || status === "Ghosted")` (`isGraveEdit` in the form). On save the patch sets `dateOfDeath` to the input, `stageOfDeath` to the selected stage (so a corrected stage reshapes the tombstone) and `resurrectionDate` to `computeResurrectionDate(dateOfDeath, cooldownMonths)`.
 
 ## AutopsyModal change
 

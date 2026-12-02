@@ -30,7 +30,7 @@ Tasks are ordered: pure lib functions first, then schema migration, then route c
   - Export `AiAdapterRequest`, `AiAdapterResponse`, `AiProvider` (re-export from `./types`), `DEFAULT_MODEL`, `resolveApiKey`, `selectProvider`, and `callAi`.
   - **`resolveApiKey(userKey, serverKey)`**: return userKey if non-empty, serverKey if non-empty, else `null`. Pure, no I/O.
   - **`selectProvider(bodyProvider, hasUserKey)`**: return `bodyProvider` cast to `AiProvider` only when `hasUserKey` is true and `bodyProvider` is in `["anthropic","openai","gemini","deepseek"]`; otherwise return `"anthropic"`. Pure, no I/O.
-  - **`DEFAULT_MODEL`**: `{ anthropic: "claude-opus-4-5", openai: "gpt-4o", gemini: "gemini-2.0-flash", deepseek: "deepseek-chat" }`.
+  - **`DEFAULT_MODEL`**: `{ anthropic: "claude-sonnet-5-5", openai: "gpt-5", gemini: "gemini-2.5-flash", deepseek: "deepseek-flash" }`.
   - **Anthropic adapter** (branch inside `callAi`): instantiate `new Anthropic({ apiKey })`. When `request.tool` is present, use tool use with `tool_choice: { type: "auto" }` and return `{ type: "tool_result", result: toolUseBlock.input }`. When absent, return `{ type: "text", text: textBlock.text }`. Map `Anthropic.AuthenticationError`, `Anthropic.RateLimitError`, and `Anthropic.APIError` (status ≥ 500) to plain `Error` instances with the coroner-voice messages from Requirement 8.
   - **OpenAI-compatible adapter** (branch inside `callAi` for `"openai"`, `"gemini"`, `"deepseek"`): instantiate `new OpenAI({ apiKey, baseURL })` using the per-provider `baseURL`. Translate `request.tool` to an OpenAI `tools` array and `tool_choice: { type: "function", function: { name } }`. Extract `choices[0].message.tool_calls[0].function.arguments`, parse JSON, return `{ type: "tool_result", result: parsed }`. Map `OpenAI.AuthenticationError`, `OpenAI.RateLimitError`, and `OpenAI.APIError` (status ≥ 500) to the same coroner-voice plain `Error` messages.
   - Import `@anthropic-ai/sdk` and `openai` only in this file.
@@ -134,6 +134,12 @@ Where the build differs from the spec, and why:
 - **Settings panel:** the panel's draft state lives in a child component that mounts each time the panel opens, so it starts from the saved settings even though they load asynchronously.
 - **Tests:** the six properties in Requirement 10, plus properties for `buildOpenAiCompatibleParams` and an example test for the Gemini model choice.
 - **Not verified with real keys:** each provider was called through `/api/parse-rejection` with a fake key, and each returned the in-character "credentials were refused" message (HTTP 401). That confirms the endpoints, SDK wiring and error mapping for all four providers, but not the model names or tool settings, which providers check after the key. Run one real request per provider before relying on it.
+
+### Updated after the build (2026-12-02)
+Reviewed against the code. The requirements (6.4, 6.5), design (`DEFAULT_MODEL`, the example call and the route snippet) and task 4 now describe the code:
+- **Anthropic model:** `DEFAULT_MODEL.anthropic` is `claude-sonnet-5-5` (the spec said `claude-opus-4-5`). The comment in `lib/aiProvider.ts` gives the reason: Sonnet is strong enough for an autopsy and costs a user paying with their own key less than Opus.
+- **Other models:** the requirement, design and task text now list `gpt-5`, `gemini-2.5-flash` and `deepseek-flash`, as the first note above already said. Gemini's entry is a fallback.
+- **Routes:** they pass `target.model` and `target.baseURL` from `resolveAiTarget` to `callAi`, not `DEFAULT_MODEL[provider]`, so the server's custom service uses `AI_MODEL`.
 
 ### Added after the spec (2026-12-02, Claude Code)
 

@@ -122,13 +122,15 @@ SVG `fill` attributes, `stopColor`, gradient `background` strings, and `border` 
 
 **New implementation:**
 ```ts
-function tombstoneAriaLabel(app: Application): string {
-  const statusWord = app.status === "Ghosted" ? "ghosted" : "rejected";
-  const datePart = app.dateOfDeath
-    ? `, ${statusWord} ${formatLocalDate(app.dateOfDeath)}`
-    : "";
-  const resurPart = isReadyToResurrect(app) ? ", ready to resurrect" : "";
-  return `Grave: ${app.role} at ${app.company}${datePart}${resurPart}`;
+export function tombstoneAriaLabel(app: Application, risen = false, today?: string): string {
+  const verb = app.status === "Ghosted" ? "ghosted" : "rejected";
+  const datePart = app.dateOfDeath ? `, ${verb} ${formatLocalDate(app.dateOfDeath)}` : "";
+  const statePart = risen
+    ? ", risen again as a new application"
+    : isReadyToResurrect(app, today)
+      ? ", ready to resurrect"
+      : "";
+  return `Grave: ${app.role} at ${app.company}${datePart}${statePart}`;
 }
 ```
 

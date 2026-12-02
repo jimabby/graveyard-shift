@@ -53,7 +53,7 @@ graveyard-shift/
 ├── __tests__/
 │   └── properties.test.ts      # Property-based tests (fast-check) for lib/
 │
-├── .env.local.example          # Required env vars (ANTHROPIC_API_KEY)
+├── .env.local.example          # Server AI key: ANTHROPIC_API_KEY, or AI_BASE_URL + AI_MODEL + AI_API_KEY; optional NEXT_PUBLIC_GOOGLE_CLIENT_ID
 ├── next.config.ts
 ├── tailwind.config.ts
 ├── vitest.config.ts

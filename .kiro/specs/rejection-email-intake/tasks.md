@@ -25,7 +25,7 @@ Tasks are ordered so that pure `lib/` changes land first (shared by route, UI, a
 - [x] 3. Create `app/api/parse-rejection/route.ts`
   - Call `missingKeyResponse()` first; return if non-null.
   - Read `body.email`; cap with `capText(body.email, MAX_LONG_TEXT)`. Return `coronerErrorResponse` (HTTP 400) if the result is empty.
-  - Call Claude: `model: "claude-opus-4-5"`, `max_tokens: 1024`, tool use with the `parse_rejection` schema (all fields required strings, `confidence` enum), `tool_choice: { type: "auto" }`.
+  - Call `callAi` with `target.model` (`claude-sonnet-5-5` for the server's Anthropic key), `maxTokens: 1024` and the `parse_rejection` tool schema (all fields required strings, `confidence` enum). The Anthropic adapter sends `tool_choice: { type: "auto" }`.
   - System prompt: extract only facts stated in the email; use empty string for any field not found; never invent names or dates.
   - Extract the tool-use block; call `validateParsedRejection`. Return `coronerErrorResponse` (HTTP 500) on missing block or validation failure.
   - Return the validated `ParsedRejection` as JSON (HTTP 200).
@@ -35,8 +35,8 @@ Tasks are ordered so that pure `lib/` changes land first (shared by route, UI, a
 - [x] 4. Add `initialValues` prop and edit-path date-of-death picker to `ApplicationForm`
   - Add `initialValues?: Partial<NewApplicationFields>` to `ApplicationFormProps`.
   - Seed each `useState` from `initialValues.*` when `initial` (the edit Application) is absent and `initialValues` is present. `initial` takes precedence.
-  - In the edit path (`isEdit === true`): when `status === "Rejected"` or `status === "Ghosted"` and `!initial?.dateOfDeath`, render a "Date of Death" `<input type="date">` defaulting to `getLocalDateString()`.
-  - Include `dateOfDeath` in the edit patch when this condition holds: set to the input value, `stageOfDeath` to the selected stage, `resurrectionDate` to `computeResurrectionDate(dateOfDeath, cooldownMonths)`.
+  - In the edit path (`isEdit === true`): when `status === "Rejected"` or `status === "Ghosted"`, render a required "Date of Death" `<input type="date">` that starts from `initial?.dateOfDeath`, or `getLocalDateString()` when there is none. Check it with `deathDateProblem`.
+  - Include `dateOfDeath` in the edit patch for such a status: set to the input value, `stageOfDeath` to the selected stage, `resurrectionDate` to `computeResurrectionDate(dateOfDeath, cooldownMonths)`.
   - Replace the existing silent `getLocalDateString()` write in the edit path with this explicit picker.
   - _Requirements: 6.2, 6.3, 6.4, 6.5, 6.6, 9.1, 9.2, 9.3, 9.4, 9.5_
 
@@ -132,3 +132,8 @@ Where the build differs from the spec, and why:
 - **Added:** `buildIntakeInitialValues` (turns a parsed email into form values; uses today for a missing or invalid date and only known stages) and `parseModelJson` (reads JSON a model wrote as text), both pure and tested, in `lib/types.ts`.
 - **Tests:** Properties A–D, plus properties for `buildIntakeInitialValues` and `parseModelJson`.
 - **Not verified with a real key:** no API key was available. With no key the routes return the in-character "no licence" message, and an empty email returns the 400 message; both were checked against the production build.
+
+### Updated after the build (2026-12-02)
+Reviewed against the code. The requirements, design and tasks above now describe the code. What changed:
+- **Model (Requirement 3.5):** the route calls `callAi` with `target.model`. For the server's Anthropic key that is `DEFAULT_MODEL.anthropic`, now `claude-sonnet-5-5` (was `claude-opus-4-5`). The route no longer sets `tool_choice` itself; the Anthropic adapter in `callAi` does.
+- **Date of death on edit (Requirement 9):** the picker is no longer limited to applications without a `dateOfDeath`. Any edit of a `Rejected` or `Ghosted` application shows it, starting from the recorded date, so a wrong date of death can be corrected. `stageOfDeath` follows the edited stage, and the date is checked with `deathDateProblem`. Requirement 9.4 ("no picker when a date exists") no longer holds and was replaced.

@@ -1,0 +1,15 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Omens Key Check on Save",
+      "trigger": "PostFileSave",
+      "description": "Runs when the agent saves a .tsx file in components/graveyard/. Checks that the \"Reading the omens\" list in GraveyardScene.tsx matches the omens in .kiro/steering/spooky-ui.md and lists any mismatch without editing.",
+      "matcher": "components[\\\\/]graveyard[\\\\/].*\\.tsx$",
+      "action": {
+        "type": "agent",
+        "prompt": "A graveyard component was just saved. Do not modify any files.\n\n1. Read the \"Omens\" section of `.kiro/steering/spooky-ui.md`.\n2. Read `components/graveyard/GraveyardScene.tsx` and find the \"Reading the omens\" list (the `omens` array of [sign, meaning] pairs).\n3. Compare them. List every omen that is in the steering file but missing from the in-app list, every omen in the in-app list that the steering file does not have, and every pair whose meaning differs (thresholds, counts, colours, conditions). Interface feedback and the walk through time are not omens, so ignore them.\n4. For each mismatch give the omen, which side has it, and the line number in GraveyardScene.tsx where relevant. If the two match, say so briefly.\n5. Do not edit any file."
+      }
+    }
+  ]
+}

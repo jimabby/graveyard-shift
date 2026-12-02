@@ -18,14 +18,14 @@ Incremental improvements layered onto the working v1. Tasks are ordered so that 
   - Export `buildMarkRejectedPatch(app, rejectionDate)` → `Partial<Application>` with `status`, `dateOfDeath`, `stageOfDeath`, and `resurrectionDate`.
   - Export `buildBuryGhostPatch(app)` → `Partial<Application>` using `getLocalDateString()` for `dateOfDeath`.
   - Export `buildMarkAlivePatch(app)` → `Partial<Application>` with `status = 'Active'` and refreshed `lastUpdated`.
-  - Export `buildResurrectedApplication(grave, checklist)` → `Omit<Application, 'id'>` with `parentGraveId` and `preventionPlanChecklist`.
+  - Export `buildResurrectedApplication(grave, checklist)` → `Omit<Application, 'id'>` with `stage` `'Applied'`, `dateApplied` today, `parentGraveId`, `preventionPlanChecklist` and, when the grave has an autopsy, a copy of its `preventionPlan`.
   - Every function that sets `status` must only do so for transitions that pass `isValidTransition(currentStatus, newStatus)`.
   - _Requirements: 4.1, 4.2, 4.3, 4.4, 4.5, 4.6_
 
 - [x] 3. Add `computeDashboardStats`, `exportData`, and `importData` to `lib/types.ts`
   - Add `DashboardStats` and `ExportPayload` interfaces.
   - Export `computeDashboardStats(applications: Application[]): DashboardStats`. It aggregates `totalGraves`, `rejected`, `ghosted`, `readyToResurrect`, `byStage`, `topFatalWounds`, and `upcomingResurrections`.
-  - Export `exportData(applications: Application[]): ExportPayload` and `importData(payload: ExportPayload): Application[]`.
+  - Export `exportData(applications: Application[]): ExportPayload` and `importData(payload: unknown): Application[]` (throws unless the payload is `{ applications: [...] }`, strips ids, skips invalid records, keeps a valid `preventionPlan`).
   - _Requirements: 8.1, 8.2, 8.3, 8.4_
 
 - [x] 4. Create `lib/autopsy.ts` with schema and validator
@@ -37,13 +37,13 @@ Incremental improvements layered onto the working v1. Tasks are ordered so that 
 - [x] 5. Update `app/api/autopsy/route.ts`
   - Import `validateAutopsyReport` and `AUTOPSY_SCHEMA` from `lib/autopsy.ts`; remove the inlined schema constant.
   - Truncate `notes` and `rejectionEmail` to at most 5,000 characters each before building the prompt.
-  - Set `max_tokens: 16000` on the `client.messages.create` call.
+  - Call the model with `maxTokens: 16000` (now through `callAi`; the model comes from the resolved target, `claude-sonnet-5-5` for the server's Anthropic key).
   - Remove any `temperature`, `top_p`, `budget_tokens`, or assistant-prefill parameters.
   - After extracting the tool-use result, call `validateAutopsyReport`; return HTTP 500 with `{ error: "The coroner's report failed validation — the examination was inconclusive." }` if invalid, and do not persist.
   - _Requirements: 5.4, 5.5, 6.1, 6.2, 9.2, 9.4_
 
 - [x] 6. Update `app/api/follow-up/route.ts`
-  - Set `max_tokens: 16000`.
+  - Call the model with `maxTokens: 16000` (through `callAi`, with the resolved target's model).
   - Remove any `temperature`, `top_p`, `budget_tokens`, or assistant-prefill parameters.
   - _Requirements: 9.3, 9.5_
 
@@ -67,7 +67,7 @@ Incremental improvements layered onto the working v1. Tasks are ordered so that 
   - Replace the inline patch in `handleBuryGhost` with `buildBuryGhostPatch`.
   - Replace the inline patch in `handleMarkAlive` with `buildMarkAlivePatch`.
   - Replace the inline object construction in `handleResurrect` with `buildResurrectedApplication`.
-  - In `handleSaveApplication` for edits, if `dateOfDeath` is present and `cooldownMonths` changed, recalculate `resurrectionDate` via `computeResurrectionDate(dateOfDeath, newCooldownMonths)`.
+  - Recalculate `resurrectionDate` for an edited Grave via `computeResurrectionDate(dateOfDeath, cooldownMonths)`. This now happens in `ApplicationForm`, which builds the edit patch (see Implementation notes); `handleSaveApplication` writes the patch unchanged.
   - Replace all remaining `new Date().toISOString().split('T')[0]` calls with `getLocalDateString()`.
   - _Requirements: 3.1, 3.2, 4.1–4.5, 7.1, 7.4_
 
@@ -165,3 +165,13 @@ Incremental improvements layered onto the working v1. Tasks are ordered so that 
   ]
 }
 ```
+
+## Implementation notes
+
+Reviewed against the code on 2026-12-02. Where the code has moved on since the tasks were done, the requirements, design and tasks above now describe the code. What changed:
+
+- **Model (Requirement 9.2, 9.3):** the routes no longer name a model. They call `resolveAiTarget`, and `callAi` gets `target.model`. For the server's Anthropic key that is `DEFAULT_MODEL.anthropic`, now `claude-sonnet-5-5` (was `claude-opus-4-5`). `maxTokens` stays 16000 for autopsy and follow-up. See bring-your-own-key for the other providers.
+- **Editing a grave (Requirement 3):** the edit form shows a "Date of Death" input for any `Rejected` or `Ghosted` application, starting from the recorded date, so an edit can correct it. `ApplicationForm` sets `dateOfDeath`, `stageOfDeath` (the edited stage, so the tombstone style follows it) and `resurrectionDate` in the patch. The recalculation is no longer in `handleSaveApplication`, and it runs on every grave edit, not only when `cooldownMonths` changed. An application that had a date of death and is saved as `Active` has all three death fields cleared.
+- **`buildResurrectedApplication` (Requirement 4.5):** starts the new application at stage `Applied` (it used to keep the grave's stage), with `dateApplied` today. It copies `autopsy.preventionPlan` into a new `preventionPlan` array, so the plan survives deleting the grave.
+- **`importData` (Requirement 8.3, 8.4):** takes `unknown` and validates each record instead of returning the array as is. It throws for anything that is not `{ applications: [...] }`, removes `id`, skips invalid records, drops malformed optional fields, and keeps a valid `preventionPlan` and `preventionPlanChecklist`. The round-trip property (Property 15) holds for valid records without an `id`.
+- **Not rewritten:** the other v2 requirements match the code. The `@anthropic-ai/sdk` version (`^1.15.0`) is unchanged.

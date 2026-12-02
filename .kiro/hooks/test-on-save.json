@@ -5,11 +5,11 @@
       "name": "Run tests on lib//__tests__ save",
       "trigger": "PostFileSave",
       "description": "Runs npm run test when a file in lib/ or __tests__/ is saved. If tests fail, surfaces the failing property and fast-check counterexample and suggests a fix without editing files.",
-      "matcher": "(lib/|__tests__/)",
+      "matcher": "(lib|__tests__)[\\\\/]",
+      "timeout": 60,
       "action": {
         "type": "command",
-        "command": "npm run test",
-        "timeout": 60
+        "command": "npm run test"
       }
     }
   ]
