@@ -828,3 +828,88 @@ export function graveyardAt(applications: Application[], date: string): Applicat
   }
   return result;
 }
+// ─── Graveyard Wrapped: the year in review ───────────────────────────────────
+
+/** One year of the job hunt, for the shareable "Year in the Grave" card */
+export interface YearInTheGrave {
+  year: number;
+  /** Applications sent that year */
+  applied: number;
+  /** Graves whose death fell that year, and how they died */
+  deaths: number;
+  rejected: number;
+  ghosted: number;
+  /** Deaths the coroner has examined */
+  examined: number;
+  /** Applications resurrected that year */
+  risen: number;
+  /** Applications that became offers that year */
+  offers: number;
+  /** The stage that killed most, with how many */
+  deadliestStage: { stage: ApplicationStage; count: number } | null;
+  /** The commonest fatal wound among the year's autopsies (ties go to the most recent) */
+  topWound: { wound: string; count: number } | null;
+  /** The application still waiting longest for news, now */
+  longestSilence: { company: string; role: string; days: number } | null;
+  /** The year's most recent epitaph */
+  epitaph: string | null;
+}
+
+const inYear = (date: string | undefined, year: number) =>
+  date !== undefined && date.startsWith(`${year}-`);
+
+export function computeYearInTheGrave(
+  applications: Application[],
+  year: number,
+  now: number = Date.now()
+): YearInTheGrave {
+  const deaths = applications
+    .filter((a) => isGrave(a.status) && inYear(a.dateOfDeath, year))
+    .sort((a, b) => (b.dateOfDeath ?? "").localeCompare(a.dateOfDeath ?? ""));
+
+  const stageCounts = new Map<ApplicationStage, number>();
+  for (const a of deaths) {
+    const stage = a.stageOfDeath ?? a.stage;
+    stageCounts.set(stage, (stageCounts.get(stage) ?? 0) + 1);
+  }
+  let deadliestStage: YearInTheGrave["deadliestStage"] = null;
+  for (const [stage, count] of stageCounts) {
+    if (!deadliestStage || count > deadliestStage.count) deadliestStage = { stage, count };
+  }
+
+  // Most recent first, so a tie keeps the wound that struck last
+  const woundCounts = new Map<string, number>();
+  for (const a of deaths) {
+    if (a.autopsy) woundCounts.set(a.autopsy.fatalWound, (woundCounts.get(a.autopsy.fatalWound) ?? 0) + 1);
+  }
+  let topWound: YearInTheGrave["topWound"] = null;
+  for (const [wound, count] of woundCounts) {
+    if (!topWound || count > topWound.count) topWound = { wound, count };
+  }
+
+  let longestSilence: YearInTheGrave["longestSilence"] = null;
+  for (const a of applications) {
+    if (a.status !== "Active") continue;
+    const days = daysSince(a.lastUpdated, now);
+    if (days >= 1 && (!longestSilence || days > longestSilence.days)) {
+      longestSilence = { company: a.company, role: a.role, days };
+    }
+  }
+
+  return {
+    year,
+    applied: applications.filter((a) => inYear(a.dateApplied, year)).length,
+    deaths: deaths.length,
+    rejected: deaths.filter((a) => a.status === "Rejected").length,
+    ghosted: deaths.filter((a) => a.status === "Ghosted").length,
+    examined: deaths.filter((a) => a.autopsy).length,
+    risen: applications.filter((a) => a.parentGraveId != null && inYear(a.dateApplied, year)).length,
+    offers: applications.filter(
+      (a) => a.status === "Offer" && inYear(getLocalDateString(new Date(a.lastUpdated)), year)
+    ).length,
+    deadliestStage,
+    topWound,
+    longestSilence,
+    epitaph: deaths.find((a) => a.autopsy?.epitaph)?.autopsy?.epitaph ?? null,
+  };
+}

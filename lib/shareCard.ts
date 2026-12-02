@@ -4,7 +4,7 @@
 // rejection can be mourned in public. Everything is drawn on a canvas in the
 // browser: no images are fetched and nothing is uploaded.
 
-import type { Application, ApplicationStage } from "./types";
+import type { Application, ApplicationStage, YearInTheGrave } from "./types";
 import { formatLocalDate } from "./types";
 
 /**
@@ -80,7 +80,7 @@ export async function drawTombstoneCard(app: Application): Promise<Blob> {
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("This browser can't draw the image.");
 
-  drawNight(ctx);
+  drawNight(ctx, W, H, { x: 1050, y: 110, r: 52 });
   const stone = drawStone(ctx);
   drawInscription(ctx, app, stone);
 
@@ -100,57 +100,64 @@ export async function drawTombstoneCard(app: Application): Promise<Blob> {
   );
 }
 
-function drawNight(ctx: CanvasRenderingContext2D) {
-  const sky = ctx.createLinearGradient(0, 0, 0, H);
+/** The night: sky, seeded stars, a moon (pale, or blood red) and rolling ground */
+function drawNight(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  moonAt: { x: number; y: number; r: number; blood?: boolean }
+) {
+  const sky = ctx.createLinearGradient(0, 0, 0, h);
   sky.addColorStop(0, "#07070f");
-  sky.addColorStop(0.7, "#141025");
+  sky.addColorStop(0.7, moonAt.blood ? "#1a0f1c" : "#141025");
   sky.addColorStop(1, "#0d1a0d");
   ctx.fillStyle = sky;
-  ctx.fillRect(0, 0, W, H);
+  ctx.fillRect(0, 0, w, h);
 
   // Stars from a seeded sequence, so every card has the same sky
   let seed = 7;
   const next = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  for (let i = 0; i < 90; i++) {
-    const x = next() * W;
-    const y = next() * H * 0.62;
+  for (let i = 0; i < Math.round((w * h) / 8400); i++) {
+    const x = next() * w;
+    const y = next() * h * 0.62;
     ctx.globalAlpha = 0.25 + next() * 0.6;
     ctx.fillStyle = "#ffffff";
     ctx.fillRect(x, y, next() < 0.2 ? 2 : 1.2, next() < 0.2 ? 2 : 1.2);
   }
   ctx.globalAlpha = 1;
 
-  // A pale moon
+  // The moon, pale or blood red
+  const { x, y, r, blood } = moonAt;
   ctx.save();
-  ctx.shadowColor = "rgba(240,232,192,0.55)";
+  ctx.shadowColor = blood ? "rgba(200,40,30,0.7)" : "rgba(240,232,192,0.55)";
   ctx.shadowBlur = 60;
-  const moon = ctx.createRadialGradient(1035, 95, 8, 1050, 110, 56);
-  moon.addColorStop(0, "#fffff0");
-  moon.addColorStop(0.6, "#f0e8c0");
-  moon.addColorStop(1, "#cfc28a");
+  const moon = ctx.createRadialGradient(x - r * 0.3, y - r * 0.3, r * 0.15, x, y, r * 1.08);
+  moon.addColorStop(0, blood ? "#ffb4a0" : "#fffff0");
+  moon.addColorStop(0.6, blood ? "#c8382a" : "#f0e8c0");
+  moon.addColorStop(1, blood ? "#5a0e0e" : "#cfc28a");
   ctx.fillStyle = moon;
   ctx.beginPath();
-  ctx.arc(1050, 110, 52, 0, Math.PI * 2);
+  ctx.arc(x, y, r, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
-  ctx.fillStyle = "rgba(0,0,0,0.08)";
-  for (const [x, y, r] of [[1066, 96, 10], [1034, 126, 7], [1042, 92, 6]]) {
+  ctx.fillStyle = "rgba(0,0,0,0.1)";
+  for (const [dx, dy, dr] of [[0.3, -0.27, 0.19], [-0.3, 0.3, 0.13], [-0.15, -0.35, 0.12]]) {
     ctx.beginPath();
-    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.arc(x + dx * r, y + dy * r, dr * r, 0, Math.PI * 2);
     ctx.fill();
   }
 
   // Rolling ground
-  const ground = ctx.createLinearGradient(0, 500, 0, H);
+  const ground = ctx.createLinearGradient(0, h - 130, 0, h);
   ground.addColorStop(0, "#132413");
   ground.addColorStop(1, "#0a140a");
   ctx.fillStyle = ground;
   ctx.beginPath();
-  ctx.moveTo(0, 540);
-  ctx.quadraticCurveTo(300, 505, 600, 528);
-  ctx.quadraticCurveTo(900, 550, W, 515);
-  ctx.lineTo(W, H);
-  ctx.lineTo(0, H);
+  ctx.moveTo(0, h - 90);
+  ctx.quadraticCurveTo(w * 0.25, h - 125, w * 0.5, h - 102);
+  ctx.quadraticCurveTo(w * 0.75, h - 80, w, h - 115);
+  ctx.lineTo(w, h);
+  ctx.lineTo(0, h);
   ctx.closePath();
   ctx.fill();
 }
@@ -263,4 +270,146 @@ function drawInscription(ctx: CanvasRenderingContext2D, app: Application, stone:
     }
     y += line.height;
   }
+}
+
+// ─── Graveyard Wrapped: the year as a shareable card ─────────────────────────
+
+export const STAGE_PHRASE: Record<ApplicationStage, string> = {
+  Applied: "the application itself",
+  "Recruiter screen": "the recruiter screen",
+  "Technical interview": "the technical interview",
+  "Final round": "the final round",
+};
+
+const CARD_W = 1080;
+const CARD_H = 1350;
+
+/**
+ * Draws "My <year> in the Graveyard" as a 1080 × 1350 PNG (a portrait post):
+ * four counts, then the deadliest stage, the commonest fatal wound, the
+ * longest silence, the coroner's verdict if there is one, and an epitaph.
+ */
+export async function drawYearCard(year: YearInTheGrave, verdictPattern?: string): Promise<Blob> {
+  await Promise.all([
+    document.fonts.load(`48px ${DISPLAY}`),
+    document.fonts.load(`28px ${BODY}`),
+    document.fonts.load(`italic 28px ${BODY}`),
+  ]).catch(() => undefined);
+
+  const canvas = document.createElement("canvas");
+  canvas.width = CARD_W;
+  canvas.height = CARD_H;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("This browser can't draw the image.");
+
+  drawNight(ctx, CARD_W, CARD_H, { x: 905, y: 165, r: 78, blood: year.deaths >= 3 });
+  const left = 84;
+  const width = CARD_W - left * 2;
+  ctx.textBaseline = "alphabetic";
+  ctx.textAlign = "left";
+
+  // Title
+  ctx.fillStyle = "#e8c870";
+  ctx.font = `96px ${DISPLAY}`;
+  ctx.fillText(`My ${year.year}`, left, 180);
+  ctx.fillStyle = "#efe6cc";
+  ctx.font = `58px ${DISPLAY}`;
+  ctx.fillText("in the Graveyard", left, 252);
+  ctx.fillStyle = "#9a96b8";
+  ctx.font = `italic 26px ${BODY}`;
+  ctx.fillText("A year of job applications, as the coroner saw it", left, 300);
+
+  // Four counts
+  const tiles: [number, string][] = [
+    [year.applied, year.applied === 1 ? "application sent" : "applications sent"],
+    [year.deaths, "laid to rest"],
+    [year.risen, "rose again"],
+    [year.offers, year.offers === 1 ? "offer won" : "offers won"],
+  ];
+  const tileW = (width - 36) / 2;
+  const tileH = 150;
+  tiles.forEach(([value, label], i) => {
+    const x = left + (i % 2) * (tileW + 36);
+    const y = 348 + Math.floor(i / 2) * (tileH + 24);
+    ctx.fillStyle = "rgba(255,255,255,0.045)";
+    ctx.strokeStyle = "rgba(200,168,75,0.45)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(x, y, tileW, tileH, 14);
+    ctx.fill();
+    ctx.stroke();
+    ctx.textAlign = "center";
+    ctx.fillStyle = i === 1 ? "#e88070" : i === 3 ? "#e8c870" : "#d8c8ff";
+    ctx.font = `84px ${DISPLAY}`;
+    ctx.fillText(String(value), x + tileW / 2, y + 88);
+    ctx.fillStyle = "#b4b2d2";
+    ctx.font = `28px ${BODY}`;
+    ctx.fillText(label, x + tileW / 2, y + 128);
+    ctx.textAlign = "left";
+  });
+
+  // Findings, each a gold heading over its words, while there is room.
+  // The one-line findings come first, so a long wound or verdict is what gives way.
+  let y = 348 + 2 * tileH + 24 + 60;
+  const bottom = CARD_H - 250;
+  const finding = (heading: string, text: string, font: string, maxLines: number) => {
+    ctx.font = font;
+    const lines = wrapText(text, width, (s) => ctx.measureText(s).width, maxLines);
+    const needed = 34 + lines.length * 42 + 26;
+    if (y + needed > bottom) return;
+    ctx.fillStyle = "#c8a84b";
+    ctx.font = `24px ${DISPLAY}`;
+    ctx.fillText(heading, left, y);
+    y += 42;
+    ctx.fillStyle = "#efe6cc";
+    ctx.font = font;
+    for (const line of lines) {
+      ctx.fillText(line, left, y);
+      y += 42;
+    }
+    y += 26;
+  };
+  if (year.deadliestStage) {
+    const { stage, count } = year.deadliestStage;
+    finding("Deadliest stage", `${STAGE_PHRASE[stage]} · ${count} ${count === 1 ? "death" : "deaths"}`, `32px ${BODY}`, 1);
+  }
+  if (year.longestSilence) {
+    const { company, days } = year.longestSilence;
+    finding("Longest silence", `${company} · ${days} days and counting`, `32px ${BODY}`, 1);
+  }
+  if (verdictPattern) finding("The coroner's verdict", verdictPattern, `italic 30px ${BODY}`, 2);
+  if (year.topWound) {
+    const times = year.topWound.count > 1 ? `  (×${year.topWound.count})` : "";
+    finding("Most common fatal wound", `${year.topWound.wound}${times}`, `italic 30px ${BODY}`, 2);
+  }
+
+  // An epitaph from the year, carved at the foot
+  if (year.epitaph) {
+    ctx.textAlign = "center";
+    ctx.font = `italic 34px ${BODY}`;
+    const lines = wrapText(`“${year.epitaph}”`, width, (s) => ctx.measureText(s).width, 2);
+    let ey = CARD_H - 205 - (lines.length - 1) * 22;
+    ctx.fillStyle = "#e6dcc0";
+    for (const line of lines) {
+      ctx.fillText(line, CARD_W / 2, ey);
+      ey += 44;
+    }
+    ctx.fillStyle = "#8f8cae";
+    ctx.font = `italic 22px ${BODY}`;
+    ctx.fillText("— an epitaph from this year", CARD_W / 2, ey + 4);
+  }
+
+  // Signature on the ground
+  ctx.textAlign = "left";
+  ctx.fillStyle = "#8888a8";
+  ctx.font = `30px ${DISPLAY}`;
+  ctx.fillText("☽ Graveyard Shift", left, CARD_H - 40);
+  ctx.textAlign = "right";
+  ctx.fillStyle = "#6f6c8c";
+  ctx.font = `22px ${BODY}`;
+  ctx.fillText(window.location.host, CARD_W - left, CARD_H - 42);
+
+  return new Promise((resolve, reject) =>
+    canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("The image could not be made."))), "image/png")
+  );
 }

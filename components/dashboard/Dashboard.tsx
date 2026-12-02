@@ -1,10 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { Application, SavedVerdict } from "@/lib/types";
+import { drawYearCard, STAGE_PHRASE } from "@/lib/shareCard";
+import { saveFile } from "@/lib/backup";
 import {
   buildVerdictCases,
   computeDashboardStats,
+  computeYearInTheGrave,
   formatLocalDate,
   getLocalDateString,
   isReadyToResurrect,
@@ -87,6 +90,8 @@ export function Dashboard({ applications, verdict, onRequestVerdict }: Dashboard
         verdict={verdict}
         onRequestVerdict={onRequestVerdict}
       />
+
+      <YearPanel applications={applications} verdictPattern={verdict?.pattern} />
 
       {/* Deaths by stage */}
       <div>
@@ -174,6 +179,96 @@ export function Dashboard({ applications, verdict, onRequestVerdict }: Dashboard
         </div>
       )}
     </div>
+  );
+}
+
+/**
+ * Graveyard Wrapped: the year in numbers, and a portrait card to share.
+ * The card is drawn in the browser only when asked for.
+ */
+function YearPanel({ applications, verdictPattern }: { applications: Application[]; verdictPattern?: string }) {
+  const [year] = useState(() => new Date().getFullYear());
+  const [now] = useState(() => Date.now());
+  const [card, setCard] = useState<{ url: string; png: Blob } | null>(null);
+  const [making, setMaking] = useState(false);
+  const [error, setError] = useState("");
+  const summary = computeYearInTheGrave(applications, year, now);
+
+  // Free the previous card's memory when it is replaced, or when the panel closes
+  useEffect(() => () => {
+    if (card) URL.revokeObjectURL(card.url);
+  }, [card]);
+
+  if (summary.applied === 0 && summary.deaths === 0) return null;
+
+  async function make() {
+    setMaking(true);
+    setError("");
+    try {
+      const png = await drawYearCard(summary, verdictPattern);
+      setCard({ url: URL.createObjectURL(png), png });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "The stonemason dropped his chisel. Try again.");
+    } finally {
+      setMaking(false);
+    }
+  }
+
+  const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+  const button =
+    "px-4 py-2 text-sm rounded transition-all hover:scale-105 focus-visible:ring-2 focus-visible:ring-grave-glow disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100";
+
+  return (
+    <section aria-label={`Your ${year} in the Graveyard`}>
+      <h3 className="text-xs font-spooky tracking-widest uppercase mb-3 text-grave-gold">
+        Your {year} in the Graveyard
+      </h3>
+      <p className="text-sm text-grave-label">
+        {plural(summary.applied, "application", "applications")} sent · {summary.deaths} laid to rest ·{" "}
+        {summary.risen} rose again · {plural(summary.offers, "offer", "offers")}
+      </p>
+      {summary.deadliestStage && (
+        <p className="text-xs mt-1 text-grave-muted">
+          The deadliest stage was {STAGE_PHRASE[summary.deadliestStage.stage]}, with{" "}
+          {plural(summary.deadliestStage.count, "death", "deaths")}.
+        </p>
+      )}
+      <div className="mt-3 flex flex-wrap gap-2">
+        <button
+          type="button"
+          onClick={make}
+          disabled={making}
+          className={`${button} font-spooky tracking-wide text-grave-gold`}
+          style={{ background: "rgba(200,168,75,0.12)", border: "1px solid rgba(200,168,75,0.5)" }}
+        >
+          {making ? "⏳ Gathering the year…" : card ? "↻ Make it again" : `🎁 Make my ${year} card`}
+        </button>
+        {card && (
+          <button
+            type="button"
+            onClick={() => saveFile(card.png, `graveyard-shift-${year}.png`)}
+            className={`${button} text-grave-label`}
+            style={{ border: "1px solid rgba(255,255,255,0.15)" }}
+          >
+            🖼 Save image
+          </button>
+        )}
+      </div>
+      {card && (
+        // A blob: URL drawn in this browser, which next/image can't optimise
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={card.url}
+          alt={`My ${year} in the Graveyard: ${summary.applied} applications sent, ${summary.deaths} laid to rest, ${summary.risen} rose again, ${summary.offers} offers.`}
+          className="mt-4 w-full max-w-sm rounded border border-white/10"
+        />
+      )}
+      {error && (
+        <p className="mt-3 text-sm text-grave-rise" role="alert">
+          {error}
+        </p>
+      )}
+    </section>
   );
 }
 

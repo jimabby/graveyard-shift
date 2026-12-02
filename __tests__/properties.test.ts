@@ -1936,3 +1936,90 @@ describe("graveyardAt", () => {
     );
   });
 });
+
+// ─── Graveyard Wrapped: the year in review ───────────────────────────────────
+
+import { computeYearInTheGrave } from "@/lib/types";
+
+describe("computeYearInTheGrave", () => {
+  const wound = (n: number) => ({
+    causeOfDeath: "c", fatalWound: `wound ${n % 3}`, contributingFactors: ["f"], lessons: ["l"],
+    preventionPlan: ["a", "b", "c"], epitaph: `epitaph ${n}`,
+  });
+  const appArb = fc.record({
+    applied: isoDateArb,
+    died: fc.option(isoDateArb, { nil: undefined }),
+    status: statusArb,
+    stage: stageArb,
+    examined: fc.boolean(),
+    risen: fc.boolean(),
+    silentDays: fc.integer({ min: 0, max: 200 }),
+  });
+  const now = new Date(2026, 11, 2, 12).getTime();
+  type Row = { applied: string; died?: string; status: ApplicationStatus; stage: ApplicationStage; examined: boolean; risen: boolean; silentDays: number };
+  const build = (rows: Row[]) =>
+    rows.map((r, i) => {
+      const app: Application = {
+        id: i + 1, company: `C${i}`, role: "R", dateApplied: r.applied, stage: r.stage, status: r.status,
+        notes: "", rejectionEmail: "", cooldownMonths: 6,
+        lastUpdated: new Date(now - r.silentDays * 86400000).toISOString(),
+      };
+      if (isGrave(r.status)) {
+        app.dateOfDeath = r.died ?? r.applied;
+        app.stageOfDeath = r.stage;
+        if (r.examined) app.autopsy = wound(i);
+      }
+      if (r.risen && r.status === "Active") app.parentGraveId = 999;
+      return app;
+    });
+
+  it("its numbers agree with each other and with the applications", () => {
+    fc.assert(
+      fc.property(fc.array(appArb, { maxLength: 40 }), fc.integer({ min: 2020, max: 2030 }), (rows, year) => {
+        const apps = build(rows);
+        const y = computeYearInTheGrave(apps, year, now);
+        const diedThatYear = apps.filter((a) => isGrave(a.status) && a.dateOfDeath!.startsWith(`${year}-`));
+        expect(y.year).toBe(year);
+        expect(y.applied).toBe(apps.filter((a) => a.dateApplied.startsWith(`${year}-`)).length);
+        expect(y.deaths).toBe(diedThatYear.length);
+        expect(y.rejected + y.ghosted).toBe(y.deaths);
+        expect(y.examined).toBe(diedThatYear.filter((a) => a.autopsy).length);
+        expect(y.risen).toBeLessThanOrEqual(y.applied);
+        expect(y.deadliestStage === null).toBe(y.deaths === 0);
+        if (y.deadliestStage) {
+          for (const stage of ["Applied", "Recruiter screen", "Technical interview", "Final round"]) {
+            const count = diedThatYear.filter((a) => a.stageOfDeath === stage).length;
+            expect(y.deadliestStage.count).toBeGreaterThanOrEqual(count);
+          }
+        }
+        expect(y.topWound === null).toBe(y.examined === 0);
+        if (y.topWound) {
+          const counts = new Map<string, number>();
+          for (const a of diedThatYear) if (a.autopsy) counts.set(a.autopsy.fatalWound, (counts.get(a.autopsy.fatalWound) ?? 0) + 1);
+          expect(y.topWound.count).toBe(Math.max(...counts.values()));
+          expect(counts.get(y.topWound.wound)).toBe(y.topWound.count);
+        }
+        const silences = apps.filter((a) => a.status === "Active").map((a) => daysSince(a.lastUpdated, now)).filter((d) => d >= 1);
+        expect(y.longestSilence?.days ?? 0).toBe(silences.length ? Math.max(...silences) : 0);
+      })
+    );
+  });
+
+  it("an empty year is all zeros, with nothing to boast of", () => {
+    const y = computeYearInTheGrave([], 2026, now);
+    expect(y).toEqual({
+      year: 2026, applied: 0, deaths: 0, rejected: 0, ghosted: 0, examined: 0, risen: 0, offers: 0,
+      deadliestStage: null, topWound: null, longestSilence: null, epitaph: null,
+    });
+  });
+
+  it("the demo's longest silence is the red-eyed ghost", async () => {
+    const { SAMPLE_APPLICATIONS } = await import("@/lib/sampleData");
+    const apps = SAMPLE_APPLICATIONS.map((a, i) => ({ ...a, id: i + 1 })) as Application[];
+    // The year of the newest demo application, so the test holds in early January too
+    const year = Number(apps.find((a) => a.company === "Nightshade Labs")!.dateApplied.slice(0, 4));
+    const y = computeYearInTheGrave(apps, year);
+    expect(y.applied).toBeGreaterThan(0);
+    expect(y.longestSilence?.company).toBe("Revenant Technologies");
+  });
+});

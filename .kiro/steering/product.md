@@ -10,6 +10,7 @@ A local-first web app that turns rejected job applications into tombstones. Each
 - **Resurrection** — after the cooldown expires, a grave can spawn a new Active application linked to the original via `parentGraveId`. Each grave rises once (`canResurrect`); the new application carries a copy of the coroner's `preventionPlan`, ticked off in `preventionPlanChecklist`.
 - **Verdict** — on the dashboard, the coroner reads every autopsy together (`POST /api/verdict`, at least two) and names the pattern that keeps killing applications. Saved in settings with the number of autopsies it read.
 - **Walk through time** — a slider replays the job hunt from the first application to tonight; the scene shows the graveyard as it stood on each day (`graveyardAt` in `lib/types.ts`).
+- **Graveyard Wrapped** — the dashboard's year in review (`computeYearInTheGrave`), drawn on request as a 1080 × 1350 card (`drawYearCard`).
 - **Share** — any grave can be saved as a 1200 × 630 PNG tombstone, drawn on a canvas in the browser (`lib/shareCard.ts`).
 - **Tombstone style** maps to `ApplicationStage` at death: `Applied → simple`, `Recruiter screen → cross`, `Technical interview → obelisk`, `Final round → ornate`.
 - All data is stored client-side in IndexedDB via Dexie. No backend persistence.

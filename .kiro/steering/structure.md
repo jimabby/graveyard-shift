@@ -18,7 +18,7 @@ graveyard-shift/
 │   │   ├── MoonAndSky.tsx      # Decorative sky, moon, stars and fog
 │   │   └── Tombstone.tsx       # Individual tombstone + GhostFigure for stale applications
 │   ├── dashboard/
-│   │   └── Dashboard.tsx       # Stats view (grave counts, by-stage breakdown) and the coroner's verdict
+│   │   └── Dashboard.tsx       # Stats view (grave counts, by-stage breakdown), the coroner's verdict, the year card
 │   ├── forms/
 │   │   └── ApplicationForm.tsx # Add / edit application form (accepts prefilled initialValues)
 │   ├── modals/
@@ -40,7 +40,7 @@ graveyard-shift/
 │   ├── aiProvider.ts           # callAi: the only code that talks to Anthropic / OpenAI / Gemini / DeepSeek
 │   ├── apiHelpers.ts           # missingKeyResponse, coronerErrorResponse, userKeyFrom, providerFrom, limitServerKey
 │   ├── rateLimit.ts            # Per-address limit on the shared server key
-│   ├── shareCard.ts            # Draws a grave as a shareable PNG tombstone (browser only; wrapText is pure)
+│   ├── shareCard.ts            # Draws shareable PNGs: a grave's tombstone, and the year card (browser only; wrapText is pure)
 │   ├── sound.ts                # Synthesised music and event sounds (Web Audio, off by default)
 │   ├── gmail.ts                # Gmail search and reading (browser only; token never leaves it)
 │   ├── backup.ts               # Ask the browser to keep the data; download a JSON backup; saveFile
