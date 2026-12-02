@@ -402,6 +402,7 @@ export default function Home() {
             onBackedUp={(maxId) =>
               handleUpdateSettings({ lastBackupMaxId: maxId, lastBackupAt: new Date().toISOString() })
             }
+            dialogOpen={modal.type !== "none"}
           />
         )}
       </main>

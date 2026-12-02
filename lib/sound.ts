@@ -12,6 +12,7 @@
 //   playGhostWail    a new ghost (an application went silent)
 //   playHeartbeat    "Still Alive"
 //   playResurrection a grave rises again
+//   playChisel       a new epitaph is carved into its stone
 // Every function is a silent no-op where Web Audio is missing (tests, old browsers).
 
 type Ctx = AudioContext;
@@ -423,4 +424,41 @@ export function playResurrection(): void {
   [69, 72, 76, 73, 76, 81, 85].forEach((note, i) => {
     tine(c, bus, t + i * 0.16, note + 12, 0.35, 2.4);
   });
+}
+
+/** A chisel tapping stone, as an epitaph is carved: a bright click and a short ring */
+export function playChisel(): void {
+  const c = live();
+  if (!c) return;
+  const t = c.currentTime + 0.01;
+  const bus = c.createGain();
+  bus.gain.value = 0.5;
+  out(bus, 0.35, 0.8);
+
+  // The strike: a click of bright noise
+  const click = c.createBufferSource();
+  click.buffer = noiseBuffer(c, 0.04);
+  const hp = c.createBiquadFilter();
+  hp.type = "highpass";
+  hp.frequency.value = 2500;
+  const clickGain = c.createGain();
+  clickGain.gain.setValueAtTime(0.35, t);
+  clickGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.035);
+  click.connect(hp).connect(clickGain).connect(bus);
+  click.start(t);
+  click.stop(t + 0.05);
+
+  // The stone rings for a moment; each tap a slightly different pitch
+  const base = 1900 + Math.random() * 500;
+  for (const [ratio, level] of [[1, 0.12], [2.76, 0.06]] as const) {
+    const osc = c.createOscillator();
+    osc.type = "sine";
+    osc.frequency.value = base * ratio;
+    const g = c.createGain();
+    g.gain.setValueAtTime(level, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.09);
+    osc.connect(g).connect(bus);
+    osc.start(t);
+    osc.stop(t + 0.1);
+  }
 }

@@ -2023,3 +2023,82 @@ describe("computeYearInTheGrave", () => {
     expect(y.longestSilence?.company).toBe("Revenant Technologies");
   });
 });
+
+// ─── The coroner's voice ─────────────────────────────────────────────────────
+
+import { autopsyScript, verdictScript, pickCoronerVoice, canSpeak, speakLines } from "@/lib/speech";
+
+describe("what the coroner reads aloud", () => {
+  const textArb = fc.stringMatching(/^[A-Za-z][A-Za-z ,']{0,40}[A-Za-z.!?]$/);
+  const reportArb = fc.record({
+    causeOfDeath: textArb,
+    fatalWound: textArb,
+    contributingFactors: fc.array(textArb, { minLength: 1, maxLength: 3 }),
+    lessons: fc.array(textArb, { minLength: 1, maxLength: 3 }),
+    preventionPlan: fc.array(textArb, { minLength: 3, maxLength: 3 }),
+    epitaph: textArb,
+  });
+
+  it("reads every finding in order, each as a finished sentence", () => {
+    fc.assert(
+      fc.property(reportArb, fc.constantFrom("Rejected", "Ghosted"), (report, status) => {
+        const lines = autopsyScript({ role: "Data Scientist", company: "Phantom Analytics", status }, report);
+        const all = lines.join(" ");
+        expect(lines[0]).toContain("The Data Scientist at Phantom Analytics");
+        expect(lines[1]).toBe(status === "Ghosted" ? "Missing, presumed dead." : "Deceased.");
+        expect(all).toContain(report.causeOfDeath.replace(/[.!?]$/, ""));
+        expect(all).toContain(report.fatalWound.replace(/[.!?]$/, ""));
+        report.preventionPlan.forEach((step, i) => {
+          expect(lines.some((l) => l.startsWith(`${["One", "Two", "Three"][i]}: ${step.replace(/[.!?]$/, "")}`))).toBe(true);
+        });
+        expect(lines.at(-1)).toContain(report.epitaph.replace(/[.!?]$/, ""));
+        for (const line of lines) expect(line).toMatch(/[.!?…"”]$/);
+      })
+    );
+  });
+
+  it("reads a verdict: the pattern, then three steps", () => {
+    const lines = verdictScript({ pattern: "Salary talks come too late", verdict: "Two of four died of it", advice: ["Ask early", "Research bands", "Say a range"] }, 4);
+    expect(lines).toEqual([
+      "The verdict of the coroner, on 4 cases.",
+      "Salary talks come too late.",
+      "Two of four died of it.",
+      "To break the pattern.",
+      "One: Ask early.",
+      "Two: Research bands.",
+      "Three: Say a range.",
+    ]);
+  });
+});
+
+describe("pickCoronerVoice", () => {
+  const v = (name: string, lang: string) => ({ name, lang });
+
+  it("prefers a low-sounding British voice, and never mistakes Female for Male", () => {
+    expect(pickCoronerVoice([v("Google UK English Female", "en-GB"), v("Google UK English Male", "en-GB")])?.name).toBe("Google UK English Male");
+    expect(pickCoronerVoice([v("Microsoft Libby", "en-GB"), v("Microsoft Ryan Online", "en-GB"), v("Microsoft Guy", "en-US")])?.name).toBe("Microsoft Ryan Online");
+    expect(pickCoronerVoice([v("Samantha", "en-US"), v("Daniel", "en-US")])?.name).toBe("Daniel");
+    expect(pickCoronerVoice([v("Amélie", "fr-FR"), v("Karen", "en-AU")])?.name).toBe("Karen");
+    expect(pickCoronerVoice([v("Amélie", "fr-FR")])).toBeNull();
+    expect(pickCoronerVoice([])).toBeNull();
+  });
+
+  it("always picks an English voice when there is one", () => {
+    fc.assert(
+      fc.property(fc.array(fc.record({ name: fc.string(), lang: fc.constantFrom("en-GB", "en-US", "en_GB", "fr-FR", "de-DE", "ja-JP") })), (voices) => {
+        const chosen = pickCoronerVoice(voices);
+        const english = voices.filter((x) => x.lang.startsWith("en"));
+        if (english.length === 0) expect(chosen).toBeNull();
+        else expect(english).toContain(chosen);
+      })
+    );
+  });
+
+  it("is silent, without throwing, where the browser can't speak", () => {
+    expect(canSpeak()).toBe(false);
+    let ended = false;
+    const stop = speakLines(["Hello."], () => { ended = true; });
+    expect(ended).toBe(true);
+    stop();
+  });
+});

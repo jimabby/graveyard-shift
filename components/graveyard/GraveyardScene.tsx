@@ -32,6 +32,8 @@ interface GraveyardSceneProps {
   onPasteEmail: () => void;
   /** Called after the reminder's export, with the highest id now backed up */
   onBackedUp: (maxId: number) => void;
+  /** A dialog covers the scene: carving a new epitaph waits until it closes */
+  dialogOpen?: boolean;
 }
 
 export function GraveyardScene({
@@ -41,6 +43,7 @@ export function GraveyardScene({
   onAddNew,
   onPasteEmail,
   onBackedUp,
+  dialogOpen = false,
 }: GraveyardSceneProps) {
   const applications = useLiveQuery(() => db.applications.toArray(), []);
   const [today] = useState(getLocalDateString);
@@ -207,6 +210,7 @@ export function GraveyardScene({
                   application={app}
                   today={viewToday}
                   risen={app.id != null && risen.has(app.id)}
+                  carvePaused={dialogOpen}
                   onClick={() => onTombstoneClick(current(app))}
                 />
               ))}

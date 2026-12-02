@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { CarvedText } from "@/components/ui/CarvedText";
 import type { Application, Weathering } from "@/lib/types";
 import {
   daysSince,
@@ -30,10 +31,17 @@ interface TombstoneProps {
   today: string;
   /** It has already risen as a new application: the grave stands open and empty */
   risen?: boolean;
+  /** A dialog is open in front of the graveyard: a new epitaph waits to be carved */
+  carvePaused?: boolean;
   onClick: () => void;
 }
 
-export function Tombstone({ application, today, risen = false, onClick }: TombstoneProps) {
+export function Tombstone({ application, today, risen = false, carvePaused = false, onClick }: TombstoneProps) {
+  // An epitaph that arrives while this stone stands (a new autopsy) is carved
+  // into it; one it already bore when it appeared is simply there
+  const [epitaphAtFirst] = useState(application.autopsy?.epitaph);
+  const carveEpitaph =
+    !!application.autopsy?.epitaph && application.autopsy.epitaph !== epitaphAtFirst;
   const style = application.stageOfDeath
     ? STAGE_TO_TOMBSTONE[application.stageOfDeath]
     : "simple";
@@ -79,7 +87,13 @@ export function Tombstone({ application, today, risen = false, onClick }: Tombst
             )}
             {application.autopsy?.epitaph && (
               <div className="text-xs mt-1 italic leading-snug font-body text-grave-label">
-                &ldquo;{application.autopsy.epitaph}&rdquo;
+                &ldquo;
+                {carveEpitaph ? (
+                  <CarvedText key={application.autopsy.epitaph} text={application.autopsy.epitaph} paused={carvePaused} />
+                ) : (
+                  application.autopsy.epitaph
+                )}
+                &rdquo;
               </div>
             )}
           </div>

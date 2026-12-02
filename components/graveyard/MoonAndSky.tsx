@@ -1,7 +1,7 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
 import type { MoonPhase, Omens } from "@/lib/types";
+import { useReducedMotion } from "@/lib/useReducedMotion";
 
 /** The moon's look per phase: pale (no deaths in 30 days), ominous (1–2), blood (3+) */
 const MOON: Record<MoonPhase, { surface: string; glow: string; sky: string | null }> = {
@@ -22,14 +22,6 @@ const MOON: Record<MoonPhase, { surface: string; glow: string; sky: string | nul
   },
 };
 
-const reducedMotionQuery = "(prefers-reduced-motion: reduce)";
-function subscribeReducedMotion(onChange: () => void) {
-  const mq = window.matchMedia(reducedMotionQuery);
-  mq.addEventListener("change", onChange);
-  return () => mq.removeEventListener("change", onChange);
-}
-const prefersReducedMotion = () => window.matchMedia(reducedMotionQuery).matches;
-
 interface MoonAndSkyProps {
   omens: Omens;
   /** Increments when a new grave appears; each new value strikes lightning once */
@@ -40,7 +32,7 @@ interface MoonAndSkyProps {
 
 export function MoonAndSky({ omens, strike, past = false }: MoonAndSkyProps) {
   const moon = MOON[omens.moon];
-  const reducedMotion = useSyncExternalStore(subscribeReducedMotion, prefersReducedMotion, () => true);
+  const reducedMotion = useReducedMotion();
 
   return (
     <div

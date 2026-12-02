@@ -26,6 +26,7 @@ A local-first job-hunt tracker that turns every rejection into a tombstone. Each
 - **Share a tombstone.** Save any grave as an image (1200 × 630, the size social sites preview), with its epitaph carved in. It is drawn in your browser; nothing is uploaded.
 - **Omens.** The night itself reads your data. After three deaths in a month the moon turns blood red and the title bleeds; eyes watch from the dark for every grave the coroner hasn't examined, and close once it has; ravens circle while applications wait for news; fog thickens with every ghost; the edges darken as more applications die; graves age from fresh, misting earth to cracked, mossy, leaning stones; skeletal hands claw out of graves that are ready to resurrect, and a grave that has risen stands open and empty; long-silent ghosts fade, their eyes burn red and they glitch in and out; and lightning strikes when an application dies. "Reading the omens" explains each one in the app, and every animation stops for people who ask their system for reduced motion.
 - **Sound (off until you press 🔊).** An original, slightly out-of-tune music-box waltz over night wind, plus sounds that mean something: thunder and a tolling bell for a death, a wail for a new ghost, a heartbeat for "Still Alive", a rising chime for a resurrection. Everything is synthesised in the browser; there are no audio files.
+- **The coroner speaks.** "🗣 Hear the coroner" has Dr. Grimsby read an autopsy aloud, slow and low, and "🗣 Hear the verdict" does the same on the dashboard. It uses your browser's own voices, so nothing is sent anywhere. When a new autopsy arrives, its epitaph is carved into the stone letter by letter, with a chisel's tap if sound is on.
 - **Bring your own AI key.** Use the shared server key, or enter your own key for Claude, ChatGPT, Gemini or DeepSeek under ⚙ Settings. It is stored only in your browser.
 - **Your data stays yours.** Everything is stored in your browser (IndexedDB), with no server database and no accounts. It survives closing the browser; the app asks the browser to keep it even when the disk runs low, and once three or more applications aren't in a backup it suggests ⬇ Export (demo data excepted). Export and import it as JSON, or delete any record. Clearing the browser's site data, or using a private window, removes it.
 - **Accessible.** Every element works by keyboard, tombstones and ghosts have descriptive screen-reader labels, text meets WCAG AA contrast, animations (and the lightning) switch off under reduced motion, and no omen relies on colour alone: the stats bar states the numbers.
@@ -189,7 +190,7 @@ The spec defined Properties 1–15 explicitly, each with a named invariant and r
 - **Property 12** (*isReadyToResurrect iff resurrectionDate ≤ today*): uses `isoDateArb` to generate arbitrary YYYY-MM-DD strings and checks the string comparison against `getLocalDateString()`.
 - **Property 15** (*exportData / importData round-trip*): `importData(exportData(apps))` deeply equals `apps` for any array of applications.
 
-The tests live in `__tests__/properties.test.ts`. With the later additions there are 102, and all pass.
+The tests live in `__tests__/properties.test.ts`. With the later additions there are 107, and all pass.
 
 ### Steering files — what each one controls
 

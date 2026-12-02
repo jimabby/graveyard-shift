@@ -1,6 +1,7 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+import { autopsyScript, canSpeak, speakLines } from "@/lib/speech";
 import { Modal } from "./Modal";
 import { DeleteButton } from "@/components/ui/DeleteButton";
 import { Flatline } from "@/components/ui/Flatline";
@@ -54,6 +55,20 @@ export function AutopsyModal({
   const [rejectionEmailDraft, setRejectionEmailDraft] = useState("");
   const [saving, setSaving] = useState(false);
   const pickerId = useId();
+  // The coroner reading the report aloud (the browser's own speech)
+  const [speechOk] = useState(canSpeak);
+  const [reading, setReading] = useState(false);
+  const stopReading = useRef<(() => void) | null>(null);
+  useEffect(() => () => stopReading.current?.(), []); // closing the dialog silences him
+
+  function toggleReading(report: AutopsyReport) {
+    if (reading) {
+      stopReading.current?.();
+      return;
+    }
+    setReading(true);
+    stopReading.current = speakLines(autopsyScript(application, report), () => setReading(false));
+  }
 
   const isGrave =
     application.status === "Rejected" || application.status === "Ghosted";
@@ -193,9 +208,19 @@ export function AutopsyModal({
             </div>
           )}
 
-          {/* Re-autopsy button if already has one */}
+          {/* Hear the report read aloud; or ask for a fresh autopsy */}
           {application.autopsy && (
-            <div className="mt-4 flex justify-center">
+            <div className="mt-4 flex flex-wrap justify-center gap-2">
+              {speechOk && (
+                <button
+                  onClick={() => toggleReading(application.autopsy!)}
+                  aria-pressed={reading}
+                  className="text-xs px-4 py-2 rounded opacity-80 hover:opacity-100 transition-opacity focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-grave-glow text-grave-gold"
+                  style={{ border: "1px solid rgba(200,168,75,0.4)" }}
+                >
+                  {reading ? "■ Stop reading" : "🗣 Hear the coroner"}
+                </button>
+              )}
               <button
                 onClick={handleAutopsy}
                 disabled={loading}

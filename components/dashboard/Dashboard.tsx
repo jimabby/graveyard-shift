@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Application, SavedVerdict } from "@/lib/types";
 import { drawYearCard, STAGE_PHRASE } from "@/lib/shareCard";
+import { canSpeak, speakLines, verdictScript } from "@/lib/speech";
 import { saveFile } from "@/lib/backup";
 import {
   buildVerdictCases,
@@ -288,6 +289,20 @@ function VerdictPanel({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const enough = examined >= MIN_VERDICT_CASES;
+  // The coroner reading his verdict aloud (the browser's own speech)
+  const [speechOk] = useState(canSpeak);
+  const [reading, setReading] = useState(false);
+  const stopReading = useRef<(() => void) | null>(null);
+  useEffect(() => () => stopReading.current?.(), []); // leaving the dashboard silences him
+
+  function toggleReading(saved: SavedVerdict) {
+    if (reading) {
+      stopReading.current?.();
+      return;
+    }
+    setReading(true);
+    stopReading.current = speakLines(verdictScript(saved, saved.basedOn), () => setReading(false));
+  }
   const stale = verdict !== undefined && verdict.basedOn !== examined;
 
   async function ask() {
@@ -371,6 +386,17 @@ function VerdictPanel({
             <span className="text-xs text-grave-gold">
               {examined} autopsies are on file now, not {verdict.basedOn}.
             </span>
+          )}
+          {speechOk && (
+            <button
+              type="button"
+              onClick={() => toggleReading(verdict)}
+              aria-pressed={reading}
+              className="px-4 py-2 text-sm rounded transition-colors hover:bg-white/5 focus-visible:ring-2 focus-visible:ring-grave-glow text-grave-gold"
+              style={{ border: "1px solid rgba(200,168,75,0.45)" }}
+            >
+              {reading ? "■ Stop reading" : "🗣 Hear the verdict"}
+            </button>
           )}
           {askButton(stale ? "⚖ Reconsider the verdict" : "⚖ Ask again")}
         </div>

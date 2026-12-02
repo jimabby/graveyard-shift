@@ -31,7 +31,8 @@ graveyard-shift/
 │   └── ui/
 │       ├── Toolbar.tsx         # Top bar: actions, sound toggle, ghost threshold, ⚙ AI settings panel
 │       ├── DeleteButton.tsx    # Two-step delete confirmation button
-│       └── Flatline.tsx        # ECG trace shown while the coroner examines
+│       ├── Flatline.tsx        # ECG trace shown while the coroner examines
+│       └── CarvedText.tsx      # A new epitaph carved letter by letter (instant under reduced motion)
 │
 ├── lib/
 │   ├── types.ts                # All domain types, constants, and pure helpers
@@ -42,6 +43,8 @@ graveyard-shift/
 │   ├── rateLimit.ts            # Per-address limit on the shared server key
 │   ├── shareCard.ts            # Draws shareable PNGs: a grave's tombstone, and the year card (browser only; wrapText is pure)
 │   ├── sound.ts                # Synthesised music and event sounds (Web Audio, off by default)
+│   ├── speech.ts               # The coroner reads aloud (browser speech synthesis); scripts and voice choice are pure
+│   ├── useReducedMotion.ts     # Hook: whether the system asks for reduced motion
 │   ├── gmail.ts                # Gmail search and reading (browser only; token never leaves it)
 │   ├── backup.ts               # Ask the browser to keep the data; download a JSON backup; saveFile
 │   └── sampleData.ts           # Demo data (fictional companies only)

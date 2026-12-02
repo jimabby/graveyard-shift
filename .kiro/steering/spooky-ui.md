@@ -34,7 +34,11 @@ Computed by pure, tested functions in lib/types.ts (computeOmens, graveWeatherin
 - Off by default; the toolbar's 🔇/🔊 button switches it, and the choice is saved. Browsers only start audio on a click or key press, so a saved "on" waits for the first one.
 - All sound is synthesised in lib/sound.ts with the Web Audio API: no audio files.
 - Music: an original music-box waltz in A minor over wind and a low drone, with a distant bell now and then.
-- Event sounds mean something too: thunder and a tolling bell for a new grave, a wail for a new ghost, a heartbeat for "Still Alive", a rising chime for a resurrection.
+- Event sounds mean something too: thunder and a tolling bell for a new grave, a wail for a new ghost, a heartbeat for "Still Alive", a rising chime for a resurrection, a chisel's tap as a new epitaph is carved.
+- The coroner's voice: "🗣 Hear the coroner" (an autopsy) and "🗣 Hear the verdict" read aloud with the browser's own speech synthesis (lib/speech.ts), slow and low, in a British English voice where there is one. Only on request; closing the dialog or leaving the dashboard silences him. Nothing is sent anywhere.
+
+## Carving
+- A new epitaph (an autopsy that arrives while its stone stands) is carved into the stone letter by letter (components/ui/CarvedText.tsx), the letter under the chisel glowing gold. It waits while a dialog covers the scene, keeps its space so nothing shifts, gives screen readers the whole text, and simply appears under reduced motion.
 
 ## Colours and fonts
 - Use only the grave-* colours and font-spooky / font-body / font-mono from tailwind.config.ts. Do not add new hex colours inline.
