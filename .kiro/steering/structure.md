@@ -43,6 +43,7 @@ graveyard-shift/
 │   ├── rateLimit.ts            # Per-address limit on the shared server key
 │   ├── shareCard.ts            # Draws shareable PNGs: a grave's tombstone, and the year card (browser only; wrapText is pure)
 │   ├── sound.ts                # Synthesised music and event sounds (Web Audio, off by default)
+│   ├── calendar.ts             # Resurrection reminders as an .ics file (pure; folded and escaped per RFC 5545)
 │   ├── speech.ts               # The coroner reads aloud (browser speech synthesis); scripts and voice choice are pure
 │   ├── useReducedMotion.ts     # Hook: whether the system asks for reduced motion
 │   ├── gmail.ts                # Gmail search and reading (browser only; token never leaves it)

@@ -28,13 +28,14 @@ Computed by pure, tested functions in lib/types.ts (computeOmens, graveWeatherin
 - Interface feedback, not omens: a grave shudders on hover or focus (it can be opened), and dialogs rise into view.
 - Walking through time (⏳ under the stats): the whole scene shows the graveyard as it stood on a past day (`graveyardAt`), so every omen above replays. A sepia tint and a gold banner with the date say it is the past. Lightning and sounds follow only real changes, so the walk is silent. Clicking anything in the past opens the real, current record.
 - Lightning = a new grave just appeared. Never under prefers-reduced-motion, and never behind the centred title and stats.
+- Dawn breaking (warm light flooding up the sky, a sun rising behind the graves, then night again) = an application has just become an offer. Not when a batch brings new graves at the same time (the demo, an import). Never under reduced motion.
 - ECG trace = the coroner is examining (an AI request is running).
 
 ## Sound
 - Off by default; the toolbar's 🔇/🔊 button switches it, and the choice is saved. Browsers only start audio on a click or key press, so a saved "on" waits for the first one.
 - All sound is synthesised in lib/sound.ts with the Web Audio API: no audio files.
 - Music: an original music-box waltz in A minor over wind and a low drone, with a distant bell now and then.
-- Event sounds mean something too: thunder and a tolling bell for a new grave, a wail for a new ghost, a heartbeat for "Still Alive", a rising chime for a resurrection, a chisel's tap as a new epitaph is carved.
+- Event sounds mean something too: thunder and a tolling bell for a new grave, a wail for a new ghost, a heartbeat for "Still Alive", a rising chime for a resurrection, a chisel's tap as a new epitaph is carved, a warm chord and arpeggio for the dawn of an offer.
 - The coroner's voice: "🗣 Hear the coroner" (an autopsy) and "🗣 Hear the verdict" read aloud with the browser's own speech synthesis (lib/speech.ts), slow and low, in a British English voice where there is one. Only on request; closing the dialog or leaving the dashboard silences him. Nothing is sent anywhere.
 
 ## Carving

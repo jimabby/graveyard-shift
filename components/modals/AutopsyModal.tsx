@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { autopsyScript, canSpeak, speakLines } from "@/lib/speech";
+import { buildResurrectionCalendar, icsTimestamp, reminderFileName } from "@/lib/calendar";
 import { Modal } from "./Modal";
 import { DeleteButton } from "@/components/ui/DeleteButton";
 import { Flatline } from "@/components/ui/Flatline";
@@ -599,6 +600,23 @@ function ResurrectionPanel({
             }}
           >
             ☽ Resurrect
+          </button>
+        )}
+        {!ready && (
+          <button
+            onClick={() =>
+              saveFile(
+                new Blob([buildResurrectionCalendar([application], icsTimestamp(new Date().toISOString()))], {
+                  type: "text/calendar;charset=utf-8",
+                }),
+                reminderFileName(application.company)
+              )
+            }
+            className="px-4 py-2 text-xs rounded transition-colors hover:bg-white/5 focus-visible:ring-2 focus-visible:ring-grave-glow text-grave-muted"
+            style={{ border: "1px solid rgba(255,255,255,0.12)" }}
+            title="A calendar file with a reminder on the day it may rise"
+          >
+            📅 Remind me
           </button>
         )}
       </div>

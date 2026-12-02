@@ -19,7 +19,7 @@ import {
   unbackedCount,
 } from "@/lib/types";
 import type { Application, AppSettings } from "@/lib/types";
-import { playDeathKnell, playGhostWail } from "@/lib/sound";
+import { playDawn, playDeathKnell, playGhostWail } from "@/lib/sound";
 import { downloadBackup } from "@/lib/backup";
 import { Tombstone, GhostFigure } from "./Tombstone";
 import { MoonAndSky } from "./MoonAndSky";
@@ -76,13 +76,20 @@ export function GraveyardScene({
   // follow the real data, so walking through time stays silent.
   const liveGraves = applications?.filter((a) => isGrave(a.status)).length ?? 0;
   const liveGhosts = applications?.filter((a) => isGhost(a, threshold, now)).length ?? 0;
-  const [seen, setSeen] = useState<{ graves: number; ghosts: number } | null>(null);
+  const liveOffers = applications?.filter((a) => a.status === "Offer").length ?? 0;
+  const [seen, setSeen] = useState<{ graves: number; ghosts: number; offers: number } | null>(null);
   const [strike, setStrike] = useState(0);
   const [wail, setWail] = useState(0);
-  if (applications && (seen?.graves !== liveGraves || seen?.ghosts !== liveGhosts)) {
+  const [dawn, setDawn] = useState(0);
+  if (
+    applications &&
+    (seen?.graves !== liveGraves || seen?.ghosts !== liveGhosts || seen?.offers !== liveOffers)
+  ) {
     if (seen && liveGraves > seen.graves) setStrike(strike + 1);
     if (seen && liveGhosts > seen.ghosts) setWail(wail + 1);
-    setSeen({ graves: liveGraves, ghosts: liveGhosts });
+    // An offer breaks the dawn; not when a batch brings new graves too (the demo, an import)
+    if (seen && liveOffers > seen.offers && liveGraves === seen.graves) setDawn(dawn + 1);
+    setSeen({ graves: liveGraves, ghosts: liveGhosts, offers: liveOffers });
   }
   useEffect(() => {
     if (strike > 0) playDeathKnell();
@@ -90,11 +97,14 @@ export function GraveyardScene({
   useEffect(() => {
     if (wail > 0) playGhostWail();
   }, [wail]);
+  useEffect(() => {
+    if (dawn > 0) playDawn();
+  }, [dawn]);
 
   // No landmark roles here: page.tsx's <main> is the main landmark (costume-polish Requirement 5)
   return (
     <div className="relative min-h-screen overflow-hidden">
-      <MoonAndSky omens={omens} strike={strike} past={pastDay !== null} />
+      <MoonAndSky omens={omens} strike={strike} past={pastDay !== null} dawn={dawn} />
 
       {/* Content layer */}
       <div className="relative z-10 flex flex-col min-h-screen">
@@ -527,6 +537,7 @@ function OmensKey() {
     ["An open, empty grave", "it has risen: you applied again, and the living one carries its prevention plan"],
     ["A ghost's red eyes and flicker", "silent for twice your ghost threshold; it fades the longer it waits"],
     ["Lightning and a tolling bell", "an application has just died"],
+    ["Dawn breaking, a sun rising", "an application has just become an offer"],
   ];
   return (
     <details className="mx-auto max-w-2xl px-4 pb-6 text-sm text-grave-muted">

@@ -28,9 +28,11 @@ interface MoonAndSkyProps {
   strike: number;
   /** Walking through time: the sky takes an old photograph's sepia */
   past?: boolean;
+  /** Increments when an application becomes an offer; each new value breaks the dawn once */
+  dawn?: number;
 }
 
-export function MoonAndSky({ omens, strike, past = false }: MoonAndSkyProps) {
+export function MoonAndSky({ omens, strike, past = false, dawn = 0 }: MoonAndSkyProps) {
   const moon = MOON[omens.moon];
   const reducedMotion = useReducedMotion();
 
@@ -99,6 +101,9 @@ export function MoonAndSky({ omens, strike, past = false }: MoonAndSkyProps) {
           }}
         />
       </div>
+
+      {/* An offer: dawn breaks, the sun rising behind the graves; never under reduced motion */}
+      {dawn > 0 && !reducedMotion && <Dawn key={dawn} />}
 
       {/* Ground */}
       <div
@@ -202,6 +207,29 @@ function Ravens({ count }: { count: number }) {
         </div>
       ))}
     </>
+  );
+}
+
+/** Dawn for an offer: warm light floods up the sky and a sun rises behind the graves, then night returns */
+function Dawn() {
+  return (
+    <div className="absolute inset-0 opacity-0 animate-dawn">
+      <div
+        className="absolute inset-0"
+        style={{
+          background:
+            "linear-gradient(to top, rgba(255,176,96,0.55) 0%, rgba(255,128,120,0.32) 24%, rgba(150,120,210,0.14) 52%, transparent 78%)",
+        }}
+      />
+      <div
+        className="absolute left-1/2 bottom-0 w-[30rem] h-[30rem] rounded-full animate-sunrise"
+        style={{
+          transform: "translate(-50%, 60%)",
+          background:
+            "radial-gradient(circle, rgba(255,244,200,0.95) 0%, rgba(255,196,110,0.75) 22%, rgba(255,150,90,0.25) 45%, transparent 68%)",
+        }}
+      />
+    </div>
   );
 }
 

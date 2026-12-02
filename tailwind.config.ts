@@ -57,6 +57,8 @@ const config: Config = {
         "fly": "fly 32s linear infinite",
         "wisp": "wisp 5s ease-out infinite",
         "phase": "phase 3.4s steps(1, end) infinite",
+        "dawn": "dawn 7s ease-in-out 1",
+        "sunrise": "sunrise 7s ease-out 1",
         // Interface feedback (also off under reduced motion)
         "tremble": "tremble 0.45s ease-in-out 1",
         "rise": "rise 0.28s ease-out 1",
@@ -151,6 +153,16 @@ const config: Config = {
           "47%": { opacity: "0.9" },
           "50%": { opacity: "0.15" },
           "53%": { opacity: "0.8" },
+        },
+        // An offer: dawn breaks over the graveyard for a few seconds
+        dawn: {
+          "0%": { opacity: "0" },
+          "22%, 70%": { opacity: "1" },
+          "100%": { opacity: "0" },
+        },
+        sunrise: {
+          "0%": { transform: "translate(-50%, 60%)" },
+          "65%, 100%": { transform: "translate(-50%, 12%)" },
         },
         // Interface feedback
         tremble: {

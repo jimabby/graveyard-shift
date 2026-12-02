@@ -13,6 +13,7 @@
 //   playHeartbeat    "Still Alive"
 //   playResurrection a grave rises again
 //   playChisel       a new epitaph is carved into its stone
+//   playDawn         an application became an offer
 // Every function is a silent no-op where Web Audio is missing (tests, old browsers).
 
 type Ctx = AudioContext;
@@ -461,4 +462,27 @@ export function playChisel(): void {
     osc.start(t);
     osc.stop(t + 0.1);
   }
+}
+/** An offer: dawn breaks. A warm major chord swells under a rising arpeggio */
+export function playDawn(): void {
+  const c = live();
+  if (!c) return;
+  const t = c.currentTime + 0.05;
+  const pad = c.createGain();
+  pad.gain.setValueAtTime(0, t);
+  pad.gain.linearRampToValueAtTime(0.07, t + 1.6);
+  pad.gain.linearRampToValueAtTime(0, t + 5.6);
+  out(pad, 0.8, 0.6);
+  for (const midi of [60, 64, 67, 72]) {
+    const osc = c.createOscillator();
+    osc.type = "sine";
+    osc.frequency.value = midiToHz(midi);
+    osc.connect(pad);
+    osc.start(t);
+    osc.stop(t + 5.7);
+  }
+  const bus = c.createGain();
+  bus.gain.value = 0.5;
+  out(bus, 0.9, 0.6);
+  [72, 76, 79, 84, 88, 91].forEach((note, i) => tine(c, bus, t + 0.4 + i * 0.22, note + 12, 0.3, 2.6));
 }

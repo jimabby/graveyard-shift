@@ -2102,3 +2102,103 @@ describe("pickCoronerVoice", () => {
     stop();
   });
 });
+
+// ─── Resurrection reminders: the calendar file ───────────────────────────────
+
+import { upcomingRisings, buildResurrectionCalendar, icsEscape, icsFold, icsTimestamp, reminderFileName } from "@/lib/calendar";
+
+describe("resurrection reminders", () => {
+  const today = "2026-12-02";
+  const encoder = new TextEncoder();
+  const unfold = (ics: string) => ics.replace(/\r\n /g, "");
+  // One pass, as a calendar app reads it: "\\n" is a backslash then "n", not a newline
+  const unescape = (v: string) => v.replace(/\\([nN\\;,])/g, (_, c: string) => (c === "n" || c === "N" ? "\n" : c));
+  const graveArb = fc.record({
+    status: statusArb,
+    rises: isoDateArb,
+    risen: fc.boolean(),
+    company: fc.string({ minLength: 1, maxLength: 60 }),
+    role: fc.string({ minLength: 1, maxLength: 60 }),
+    examined: fc.boolean(),
+  });
+  const build = (rows: { status: Application["status"]; rises: string; risen: boolean; company: string; role: string; examined: boolean }[]) => {
+    const apps: Application[] = [];
+    rows.forEach((r, i) => {
+      const app: Application = {
+        id: i + 1, company: r.company, role: r.role, dateApplied: "2020-01-01", stage: "Applied", status: r.status,
+        notes: "", rejectionEmail: "", cooldownMonths: 6, lastUpdated: "2020-01-01T00:00:00Z",
+        resurrectionDate: r.rises,
+      };
+      if (r.examined) app.autopsy = { causeOfDeath: "c", fatalWound: "w", contributingFactors: ["f"], lessons: ["l"], preventionPlan: ["Ask, early; often", "Two\nlines", "🦇 three"], epitaph: "e" };
+      apps.push(app);
+      if (r.risen) apps.push({ ...app, id: 1000 + i, status: "Active", parentGraveId: i + 1, resurrectionDate: undefined });
+    });
+    return apps;
+  };
+
+  it("lists every grave still to rise from today on, soonest first, and no others", () => {
+    fc.assert(
+      fc.property(fc.array(graveArb, { maxLength: 20 }), (rows) => {
+        const apps = build(rows);
+        const coming = upcomingRisings(apps, today);
+        const expected = rows.filter((r) => (r.status === "Rejected" || r.status === "Ghosted") && r.rises >= today && !r.risen).length;
+        expect(coming.length).toBe(expected);
+        const dates = coming.map((a) => a.resurrectionDate!);
+        expect([...dates].sort()).toEqual(dates);
+      })
+    );
+  });
+
+  it("is a well-formed calendar: CRLF lines of at most 75 bytes, one dated event per grave", () => {
+    fc.assert(
+      fc.property(fc.array(graveArb, { maxLength: 12 }), (rows) => {
+        const graves = upcomingRisings(build(rows), today);
+        const ics = buildResurrectionCalendar(graves, "20261202T101500Z");
+        expect(ics.startsWith("BEGIN:VCALENDAR\r\nVERSION:2.0\r\n")).toBe(true);
+        expect(ics.endsWith("END:VCALENDAR\r\n")).toBe(true);
+        expect(/[^\r]\n/.test(ics)).toBe(false); // no bare line feeds
+        for (const line of ics.split("\r\n")) expect(encoder.encode(line).length).toBeLessThanOrEqual(75);
+        const lines = unfold(ics).split("\r\n");
+        expect(lines.filter((l) => l === "BEGIN:VEVENT").length).toBe(graves.length);
+        const starts = lines.filter((l) => l.startsWith("DTSTART;VALUE=DATE:")).map((l) => l.slice(19));
+        expect(starts).toEqual(graves.map((g) => g.resurrectionDate!.replace(/-/g, "")));
+        const uids = lines.filter((l) => l.startsWith("UID:"));
+        expect(new Set(uids).size).toBe(uids.length);
+        const summaries = lines.filter((l) => l.startsWith("SUMMARY:")).map((l) => unescape(l.slice(8)));
+        graves.forEach((g, i) => expect(summaries[i]).toBe(`☽ ${g.company} may rise again: reapply for ${g.role}`));
+      })
+    );
+  });
+
+  it("carries the prevention plan, escaped and intact", () => {
+    const [grave] = upcomingRisings(build([{ status: "Rejected", rises: "2027-01-05", risen: false, company: "Acme, Inc; Ltd", role: "Engineer", examined: true }]), today);
+    const ics = unfold(buildResurrectionCalendar([grave], icsTimestamp("2026-12-02T10:15:00.123Z")));
+    expect(ics).toContain("DTSTAMP:20261202T101500Z");
+    expect(ics).toContain("DTEND;VALUE=DATE:20270106");
+    expect(ics).toContain("TRIGGER:PT9H");
+    const description = unescape(ics.split("\r\n").find((l) => l.startsWith("DESCRIPTION:The cooldown"))!.slice(12));
+    expect(description).toContain("1. Ask, early; often\n2. Two\nlines\n3. 🦇 three");
+    expect(ics).toContain("SUMMARY:☽ Acme\\, Inc\\; Ltd may rise again: reapply for Engineer");
+  });
+
+  it("folding keeps every character whole and unfolds to the original", () => {
+    fc.assert(
+      fc.property(fc.string({ maxLength: 400, unit: "grapheme" }), (text) => {
+        const folded = icsFold(`DESCRIPTION:${icsEscape(text)}`);
+        for (const line of folded.split("\r\n")) {
+          expect(encoder.encode(line).length).toBeLessThanOrEqual(75);
+          expect(new TextDecoder("utf-8", { fatal: true }).decode(encoder.encode(line))).toBe(line);
+        }
+        expect(unescape(folded.replace(/\r\n /g, "").slice(12))).toBe(text.replace(/\r\n/g, "\n"));
+      })
+    );
+  });
+
+  it("names a grave's reminder file safely", () => {
+    fc.assert(
+      fc.property(fc.string(), (company) => {
+        expect(reminderFileName(company)).toMatch(/^rise-again-[a-z0-9-]{1,40}\.ics$/);
+      })
+    );
+  });
+});

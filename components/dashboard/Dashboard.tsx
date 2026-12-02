@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Application, SavedVerdict } from "@/lib/types";
 import { drawYearCard, STAGE_PHRASE } from "@/lib/shareCard";
 import { canSpeak, speakLines, verdictScript } from "@/lib/speech";
+import { buildResurrectionCalendar, icsTimestamp, upcomingRisings } from "@/lib/calendar";
 import { saveFile } from "@/lib/backup";
 import {
   buildVerdictCases,
@@ -148,6 +149,8 @@ export function Dashboard({ applications, verdict, onRequestVerdict }: Dashboard
         </div>
       )}
 
+      <RemindersPanel applications={applications} />
+
       {/* Upcoming resurrections */}
       {upcomingResurrections.length > 0 && (
         <div>
@@ -180,6 +183,39 @@ export function Dashboard({ applications, verdict, onRequestVerdict }: Dashboard
         </div>
       )}
     </div>
+  );
+}
+
+/** Every resurrection date still to come, as a calendar file with a 9 a.m. reminder on each */
+function RemindersPanel({ applications }: { applications: Application[] }) {
+  const [today] = useState(getLocalDateString);
+  const graves = upcomingRisings(applications, today);
+  if (graves.length === 0) return null;
+
+  function save() {
+    const ics = buildResurrectionCalendar(graves, icsTimestamp(new Date().toISOString()));
+    saveFile(new Blob([ics], { type: "text/calendar;charset=utf-8" }), "graveyard-shift-resurrections.ics");
+  }
+
+  return (
+    <section aria-label="Resurrection reminders">
+      <h3 className="text-xs font-spooky tracking-widest uppercase mb-2 text-grave-glow">
+        Resurrection Reminders
+      </h3>
+      <p className="text-xs text-grave-muted">
+        {graves.length === 1 ? "One grave" : `${graves.length} graves`} can rise again on a known date, the
+        next on {formatLocalDate(graves[0].resurrectionDate!)}. Add {graves.length === 1 ? "it" : "them"} to
+        your calendar and you&apos;ll be reminded at 9 in the morning on the day.
+      </p>
+      <button
+        type="button"
+        onClick={save}
+        className="mt-3 px-4 py-2 text-sm rounded transition-all hover:scale-105 focus-visible:ring-2 focus-visible:ring-grave-glow text-grave-lift"
+        style={{ border: "1px solid rgba(124,92,191,0.5)" }}
+      >
+        📅 Add {graves.length === 1 ? "it" : `all ${graves.length}`} to my calendar
+      </button>
+    </section>
   );
 }
 
