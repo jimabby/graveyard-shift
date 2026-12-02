@@ -21,6 +21,7 @@ A local-first job-hunt tracker that turns every rejection into a tombstone. Each
 - **Ghosts.** Applications with no news for 30 days (you choose) become ghosts. One click drafts a polite, plain follow-up email for the recruiter.
 - **Resurrection.** When the cooldown ends, the grave glows and a skeletal hand claws out of it. Resurrecting it starts a new application that carries the coroner's prevention plan as a checklist to tick off ("☽ Risen · 1/3" among the living), and the old grave stands open and empty. Each grave rises once.
 - **Coroner's dashboard.** Where your applications die most, the most common fatal wounds, upcoming resurrections, and **the coroner's verdict**: he reads every autopsy together and names the pattern that keeps killing your applications, with three steps to break it.
+- **Walk through time.** Press ⏳ and the graveyard replays your job hunt from the first application to tonight: graves appear on the days they died, ghosts gather and fade, the moon turns red in the bad months and pales again. Drag the slider to stop on any day. It's silent, and clicking anything opens today's record.
 - **Share a tombstone.** Save any grave as an image (1200 × 630, the size social sites preview), with its epitaph carved in. It is drawn in your browser; nothing is uploaded.
 - **Omens.** The night itself reads your data. After three deaths in a month the moon turns blood red and the title bleeds; eyes watch from the dark for every grave the coroner hasn't examined, and close once it has; ravens circle while applications wait for news; fog thickens with every ghost; the edges darken as more applications die; graves age from fresh, misting earth to cracked, mossy, leaning stones; skeletal hands claw out of graves that are ready to resurrect, and a grave that has risen stands open and empty; long-silent ghosts fade, their eyes burn red and they glitch in and out; and lightning strikes when an application dies. "Reading the omens" explains each one in the app, and every animation stops for people who ask their system for reduced motion.
 - **Sound (off until you press 🔊).** An original, slightly out-of-tune music-box waltz over night wind, plus sounds that mean something: thunder and a tolling bell for a death, a wail for a new ghost, a heartbeat for "Still Alive", a rising chime for a resurrection. Everything is synthesised in the browser; there are no audio files.
@@ -187,7 +188,7 @@ The spec defined Properties 1–15 explicitly, each with a named invariant and r
 - **Property 12** (*isReadyToResurrect iff resurrectionDate ≤ today*): uses `isoDateArb` to generate arbitrary YYYY-MM-DD strings and checks the string comparison against `getLocalDateString()`.
 - **Property 15** (*exportData / importData round-trip*): `importData(exportData(apps))` deeply equals `apps` for any array of applications.
 
-The tests live in `__tests__/properties.test.ts`. With the later additions there are 91, and all pass.
+The tests live in `__tests__/properties.test.ts`. With the later additions there are 99, and all pass.
 
 ### Steering files — what each one controls
 

@@ -1825,3 +1825,114 @@ describe("tombstoneFileName", () => {
     expect(tombstoneFileName("Phantom Analytics, Inc.")).toBe("tombstone-phantom-analytics-inc.png");
   });
 });
+
+// ─── Walking through time ────────────────────────────────────────────────────
+
+import { addDays, daysBetween, endOfDay, graveyardAt } from "@/lib/types";
+
+describe("calendar arithmetic", () => {
+  it("addDays and daysBetween undo each other, across daylight saving", () => {
+    fc.assert(
+      fc.property(isoDateArb, fc.integer({ min: -800, max: 800 }), (date, n) => {
+        const later = addDays(date, n);
+        expect(later).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+        expect(daysBetween(date, later)).toBe(n);
+        expect(addDays(later, -n)).toBe(date);
+      })
+    );
+  });
+
+  it("endOfDay is the last millisecond of that local day", () => {
+    fc.assert(
+      fc.property(isoDateArb, (date) => {
+        expect(getLocalDateString(new Date(endOfDay(date)))).toBe(date);
+        expect(getLocalDateString(new Date(endOfDay(date) + 1))).toBe(addDays(date, 1));
+      })
+    );
+  });
+});
+
+describe("graveyardAt", () => {
+  // An application's life: applied, perhaps updated, perhaps dead, all in order
+  const lifeArb = fc
+    .record({
+      start: fc.integer({ min: 0, max: 400 }),
+      updatedAfter: fc.integer({ min: 0, max: 120 }),
+      diedAfter: fc.option(fc.integer({ min: 0, max: 120 }), { nil: undefined }),
+      status: statusArb,
+      stage: stageArb,
+    });
+  const base = "2025-01-01";
+  const build = (lives: { start: number; updatedAfter: number; diedAfter?: number; status: Application["status"]; stage: ApplicationStage }[]) =>
+    lives.map((l, i) => {
+      const applied = addDays(base, l.start);
+      const app: Application = {
+        id: i + 1, company: `C${i}`, role: "R", dateApplied: applied, stage: l.stage, status: l.status,
+        notes: "", rejectionEmail: "", cooldownMonths: 6,
+        lastUpdated: new Date(endOfDay(addDays(applied, l.updatedAfter)) - 3600000).toISOString(),
+      };
+      if (isGrave(l.status)) {
+        const died = addDays(applied, l.diedAfter ?? l.updatedAfter);
+        app.dateOfDeath = died;
+        app.stageOfDeath = l.stage;
+        app.resurrectionDate = computeResurrectionDate(died, 6);
+      }
+      return app;
+    });
+
+  it("shows only what existed that day, and nothing from its future", () => {
+    fc.assert(
+      fc.property(fc.array(lifeArb, { maxLength: 25 }), fc.integer({ min: -10, max: 700 }), (lives, offset) => {
+        const apps = build(lives);
+        const day = addDays(base, offset);
+        const then = graveyardAt(apps, day);
+        expect(then.map((a) => a.id)).toEqual(apps.filter((a) => a.dateApplied <= day).map((a) => a.id));
+        for (const a of then) {
+          expect(a.dateApplied <= day).toBe(true);
+          if (isGrave(a.status)) {
+            expect(a.dateOfDeath! <= day).toBe(true);
+          } else {
+            // The living carry no death, and no news from after that day
+            expect(a.dateOfDeath).toBeUndefined();
+            expect(a.resurrectionDate).toBeUndefined();
+            expect(new Date(a.lastUpdated).getTime()).toBeLessThanOrEqual(endOfDay(day));
+          }
+        }
+      })
+    );
+  });
+
+  it("a grave that died later was alive then, and dies on its own date", () => {
+    const [grave] = build([{ start: 0, updatedAfter: 30, diedAfter: 30, status: "Rejected", stage: "Final round" }]);
+    const before = graveyardAt([grave], addDays(grave.dateOfDeath!, -1))[0];
+    expect(before.status).toBe("Active");
+    expect(before.stageOfDeath).toBeUndefined();
+    expect(before.autopsy).toBe(grave.autopsy);
+    expect(graveyardAt([grave], grave.dateOfDeath!)[0]).toBe(grave);
+  });
+
+  it("tonight's graveyard is the graveyard itself", () => {
+    fc.assert(
+      fc.property(fc.array(lifeArb, { maxLength: 25 }), (lives) => {
+        const apps = build(lives);
+        const latest = apps.reduce((max, a) => {
+          const updated = getLocalDateString(new Date(a.lastUpdated));
+          return [max, updated, a.dateOfDeath ?? ""].sort().pop()!;
+        }, base);
+        expect(graveyardAt(apps, latest)).toEqual(apps);
+      })
+    );
+  });
+
+  it("the omens can be read for any day of the walk", () => {
+    fc.assert(
+      fc.property(fc.array(lifeArb, { maxLength: 25 }), fc.integer({ min: 0, max: 700 }), (lives, offset) => {
+        const day = addDays(base, offset);
+        const then = graveyardAt(build(lives), day);
+        const omens = computeOmens(then, 30, day, endOfDay(day));
+        expect(omens.recentDeaths).toBeLessThanOrEqual(then.filter((a) => isGrave(a.status)).length);
+        expect(omens.waiting + omens.ghosts).toBe(then.filter((a) => a.status === "Active").length);
+      })
+    );
+  });
+});

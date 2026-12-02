@@ -1,14 +1,19 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type Dispatch, type SetStateAction } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db } from "@/lib/db";
 import {
   BACKUP_NUDGE_AT,
+  addDays,
   computeOmens,
+  daysBetween,
+  endOfDay,
   formatLocalDate,
   getLocalDateString,
+  graveyardAt,
   isGhost,
+  isGrave,
   planProgress,
   risenGraveIds,
   unbackedCount,
@@ -39,38 +44,42 @@ export function GraveyardScene({
 }: GraveyardSceneProps) {
   const applications = useLiveQuery(() => db.applications.toArray(), []);
   const [today] = useState(getLocalDateString);
+  // The clock this visit judges ghosts by: read once, as Date.now() in render is impure
+  const [now] = useState(() => Date.now());
+  // Walking through time: the past day the graveyard shows, or null for tonight
+  const [pastDay, setPastDay] = useState<string | null>(null);
 
-  const graves =
-    applications?.filter(
-      (a) => a.status === "Rejected" || a.status === "Ghosted"
-    ) ?? [];
+  // What the scene shows: tonight's graveyard, or the one that stood on the past day
+  const viewToday = pastDay ?? today;
+  const viewNow = pastDay ? endOfDay(pastDay) : now;
+  const shown = applications && pastDay ? graveyardAt(applications, pastDay) : (applications ?? []);
+  const threshold = settings.ghostThresholdDays;
 
-  const ghosts =
-    applications?.filter(
-      (a) => a.status === "Active" && isGhost(a, settings.ghostThresholdDays)
-    ) ?? [];
-
-  const activeClean =
-    applications?.filter(
-      (a) => a.status === "Active" && !isGhost(a, settings.ghostThresholdDays)
-    ) ?? [];
-
-  const offers = applications?.filter((a) => a.status === "Offer") ?? [];
+  const graves = shown.filter((a) => isGrave(a.status));
+  const ghosts = shown.filter((a) => isGhost(a, threshold, viewNow));
+  const activeClean = shown.filter((a) => a.status === "Active" && !isGhost(a, threshold, viewNow));
+  const offers = shown.filter((a) => a.status === "Offer");
 
   // Graves that have already risen as a new application stand open and empty
-  const risen = risenGraveIds(applications ?? []);
+  const risen = risenGraveIds(shown);
 
-  const omens = computeOmens(applications ?? [], settings.ghostThresholdDays, today);
+  const omens = computeOmens(shown, threshold, viewToday, viewNow);
+
+  // A scene from the past still opens the real, current record
+  const current = (app: Application) => applications?.find((a) => a.id === app.id) ?? app;
 
   // A new grave strikes lightning (and tolls, with sound on); a new ghost wails.
-  // Counts seen before are kept in state so the first load stays quiet.
+  // Counts seen before are kept in state so the first load stays quiet. They
+  // follow the real data, so walking through time stays silent.
+  const liveGraves = applications?.filter((a) => isGrave(a.status)).length ?? 0;
+  const liveGhosts = applications?.filter((a) => isGhost(a, threshold, now)).length ?? 0;
   const [seen, setSeen] = useState<{ graves: number; ghosts: number } | null>(null);
   const [strike, setStrike] = useState(0);
   const [wail, setWail] = useState(0);
-  if (applications && (seen?.graves !== graves.length || seen?.ghosts !== ghosts.length)) {
-    if (seen && graves.length > seen.graves) setStrike(strike + 1);
-    if (seen && ghosts.length > seen.ghosts) setWail(wail + 1);
-    setSeen({ graves: graves.length, ghosts: ghosts.length });
+  if (applications && (seen?.graves !== liveGraves || seen?.ghosts !== liveGhosts)) {
+    if (seen && liveGraves > seen.graves) setStrike(strike + 1);
+    if (seen && liveGhosts > seen.ghosts) setWail(wail + 1);
+    setSeen({ graves: liveGraves, ghosts: liveGhosts });
   }
   useEffect(() => {
     if (strike > 0) playDeathKnell();
@@ -82,7 +91,7 @@ export function GraveyardScene({
   // No landmark roles here: page.tsx's <main> is the main landmark (costume-polish Requirement 5)
   return (
     <div className="relative min-h-screen overflow-hidden">
-      <MoonAndSky omens={omens} strike={strike} />
+      <MoonAndSky omens={omens} strike={strike} past={pastDay !== null} />
 
       {/* Content layer */}
       <div className="relative z-10 flex flex-col min-h-screen">
@@ -112,10 +121,10 @@ export function GraveyardScene({
           </p>
         </div>
 
-        {/* Stats bar */}
+        {/* Stats bar: as it stood on the day shown */}
         {applications && applications.length > 0 && (
           <StatsBar
-            total={applications.length}
+            total={shown.length}
             graves={graves.length}
             recentDeaths={omens.recentDeaths}
             ghosts={ghosts.length}
@@ -124,8 +133,18 @@ export function GraveyardScene({
           />
         )}
 
+        {/* Replay the job hunt day by day */}
+        {applications && applications.length > 0 && (
+          <TimeWalk
+            applications={applications}
+            today={today}
+            pastDay={pastDay}
+            setPastDay={setPastDay}
+          />
+        )}
+
         {/* The data lives only in this browser: nudge towards a backup */}
-        {applications && (
+        {applications && !pastDay && (
           <BackupReminder
             unbacked={unbackedCount(applications, settings.lastBackupMaxId)}
             onBackedUp={onBackedUp}
@@ -135,6 +154,11 @@ export function GraveyardScene({
         {/* Empty state */}
         {(!applications || applications.length === 0) && (
           <EmptyGraveyard onAddNew={onAddNew} onPasteEmail={onPasteEmail} />
+        )}
+        {pastDay && shown.length === 0 && (
+          <p className="text-center text-sm italic py-16 text-grave-muted">
+            Nothing had been sent yet. The graveyard was only grass and moonlight.
+          </p>
         )}
 
         {/* Ghosts section */}
@@ -156,7 +180,8 @@ export function GraveyardScene({
                   key={app.id}
                   application={app}
                   ghostThresholdDays={settings.ghostThresholdDays}
-                  onClick={() => onGhostClick(app)}
+                  now={viewNow}
+                  onClick={() => onGhostClick(current(app))}
                 />
               ))}
             </div>
@@ -180,9 +205,9 @@ export function GraveyardScene({
                 <Tombstone
                   key={app.id}
                   application={app}
-                  today={today}
+                  today={viewToday}
                   risen={app.id != null && risen.has(app.id)}
-                  onClick={() => onTombstoneClick(app)}
+                  onClick={() => onTombstoneClick(current(app))}
                 />
               ))}
             </div>
@@ -200,7 +225,7 @@ export function GraveyardScene({
                 <ActiveRow
                   key={app.id}
                   app={app}
-                  onClick={() => onTombstoneClick(app)}
+                  onClick={() => onTombstoneClick(current(app))}
                 />
               ))}
             </div>
@@ -216,6 +241,123 @@ export function GraveyardScene({
           aria-hidden="true"
         >
           <FenceRow />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Walk through time: a slider over every day since the first application.
+ * The scene shows the graveyard as it stood that day (graveyardAt), so the
+ * moon, fog, graves and ghosts replay the job hunt. Play steps through it in
+ * about ten seconds; "Return to tonight" ends the walk.
+ */
+function TimeWalk({
+  applications,
+  today,
+  pastDay,
+  setPastDay,
+}: {
+  applications: Application[];
+  today: string;
+  pastDay: string | null;
+  setPastDay: Dispatch<SetStateAction<string | null>>;
+}) {
+  const first = applications.reduce((min, a) => (a.dateApplied < min ? a.dateApplied : min), today);
+  const span = daysBetween(first, today);
+  const [playing, setPlaying] = useState(false);
+  // Reaching tonight ends the replay
+  if (playing && pastDay === today) setPlaying(false);
+
+  useEffect(() => {
+    if (!playing) return;
+    const step = Math.max(1, Math.ceil(span / 90));
+    const timer = window.setInterval(() => {
+      setPastDay((day) => {
+        if (day === null) return day;
+        const next = addDays(day, step);
+        return next >= today ? today : next;
+      });
+    }, 110);
+    return () => window.clearInterval(timer);
+  }, [playing, span, today, setPastDay]);
+
+  if (span < 1) return null;
+
+  const button =
+    "text-xs px-3 py-1.5 rounded transition-colors hover:bg-white/5 focus-visible:ring-2 focus-visible:ring-grave-glow";
+
+  if (pastDay === null) {
+    return (
+      <div className="flex justify-center mb-4">
+        <button
+          type="button"
+          onClick={() => {
+            setPastDay(first);
+            setPlaying(true);
+          }}
+          className={`${button} font-spooky tracking-wide text-grave-gold`}
+          style={{ border: "1px solid rgba(200,168,75,0.4)" }}
+          title="Replay your job hunt from the first application to tonight"
+        >
+          ⏳ Walk through time
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="mx-auto mb-5 w-full max-w-xl px-4" role="group" aria-label="Walk through time">
+      <div
+        className="rounded px-4 py-3"
+        style={{ background: "rgba(200,168,75,0.07)", border: "1px solid rgba(200,168,75,0.4)" }}
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="text-sm font-spooky text-grave-gold">
+            ⏳ The graveyard on {formatLocalDate(pastDay)}
+          </span>
+          <span className="flex gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                if (!playing && pastDay >= today) setPastDay(first);
+                setPlaying((p) => !p);
+              }}
+              className={`${button} text-grave-gold`}
+              style={{ border: "1px solid rgba(200,168,75,0.4)" }}
+            >
+              {playing ? "❚❚ Pause" : "▶ Play"}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setPlaying(false);
+                setPastDay(null);
+              }}
+              className={`${button} text-grave-label`}
+              style={{ border: "1px solid rgba(255,255,255,0.15)" }}
+            >
+              Return to tonight
+            </button>
+          </span>
+        </div>
+        <input
+          type="range"
+          min={0}
+          max={span}
+          value={daysBetween(first, pastDay)}
+          onChange={(e) => {
+            setPlaying(false);
+            setPastDay(addDays(first, Number(e.target.value)));
+          }}
+          className="w-full mt-3 accent-grave-gold"
+          aria-label="Day to show the graveyard on"
+          aria-valuetext={formatLocalDate(pastDay)}
+        />
+        <div className="flex justify-between text-xs mt-1 text-grave-muted">
+          <span>{formatLocalDate(first, { month: "short", day: "numeric", year: "numeric" })}</span>
+          <span>Tonight</span>
         </div>
       </div>
     </div>

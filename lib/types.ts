@@ -162,10 +162,10 @@ export function computeResurrectionDate(
   return getLocalDateString(date);
 }
 
-/** Returns true if the grave is ready to resurrect */
-export function isReadyToResurrect(app: Application): boolean {
+/** Returns true if the grave is ready to resurrect (on `today`, by default the real one) */
+export function isReadyToResurrect(app: Application, today: string = getLocalDateString()): boolean {
   if (!app.resurrectionDate) return false;
-  return app.resurrectionDate <= getLocalDateString();
+  return app.resurrectionDate <= today;
 }
 
 /** Longest free text (notes, rejection email) sent to Claude */
@@ -768,4 +768,63 @@ export function sanitiseVerdictCases(raw: unknown): VerdictCase[] {
     });
   }
   return cases;
+}
+
+// ─── Walking through time ────────────────────────────────────────────────────
+
+/** The YYYY-MM-DD date `days` days after `date` (before it, when negative) */
+export function addDays(date: string, days: number): string {
+  const d = parseLocalDate(date);
+  d.setDate(d.getDate() + days);
+  return getLocalDateString(d);
+}
+
+/** Whole calendar days from `from` to `to`, whatever daylight saving did in between */
+export function daysBetween(from: string, to: string): number {
+  return Math.round((parseLocalDate(to).getTime() - parseLocalDate(from).getTime()) / 86400000);
+}
+
+/** The last moment of a calendar day: the clock to judge that day's ghosts by */
+export function endOfDay(date: string): number {
+  const d = parseLocalDate(date);
+  d.setHours(23, 59, 59, 999);
+  return d.getTime();
+}
+
+/** Still alive on a past day: no death yet, and silent since it was sent */
+function aliveOn(app: Application): Application {
+  const alive: Application = {
+    ...app,
+    status: "Active",
+    lastUpdated: parseLocalDate(app.dateApplied).toISOString(),
+  };
+  delete alive.dateOfDeath;
+  delete alive.stageOfDeath;
+  delete alive.resurrectionDate;
+  return alive;
+}
+
+/**
+ * The applications as they stood at the end of `date`, for walking through
+ * time. Nothing applied for after that day appears. A grave that died later
+ * was still alive then, and an offer made later was still waiting. An
+ * application updated after that day is taken as silent since it was sent,
+ * because its earlier updates aren't recorded. Autopsies carry no date, so
+ * they are kept.
+ */
+export function graveyardAt(applications: Application[], date: string): Application[] {
+  const end = endOfDay(date);
+  const result: Application[] = [];
+  for (const app of applications) {
+    if (app.dateApplied > date) continue;
+    const updatedLater = new Date(app.lastUpdated).getTime() > end;
+    if (isGrave(app.status)) {
+      result.push(app.dateOfDeath !== undefined && app.dateOfDeath <= date ? app : aliveOn(app));
+    } else if (updatedLater) {
+      result.push(aliveOn(app));
+    } else {
+      result.push(app);
+    }
+  }
+  return result;
 }

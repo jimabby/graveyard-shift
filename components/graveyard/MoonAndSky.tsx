@@ -34,9 +34,11 @@ interface MoonAndSkyProps {
   omens: Omens;
   /** Increments when a new grave appears; each new value strikes lightning once */
   strike: number;
+  /** Walking through time: the sky takes an old photograph's sepia */
+  past?: boolean;
 }
 
-export function MoonAndSky({ omens, strike }: MoonAndSkyProps) {
+export function MoonAndSky({ omens, strike, past = false }: MoonAndSkyProps) {
   const moon = MOON[omens.moon];
   const reducedMotion = useSyncExternalStore(subscribeReducedMotion, prefersReducedMotion, () => true);
 
@@ -126,6 +128,15 @@ export function MoonAndSky({ omens, strike }: MoonAndSkyProps) {
 
       {/* Eyes in the dark: one pair per grave the coroner hasn't examined yet */}
       <WatchingEyes count={Math.min(omens.unexamined, 4)} />
+
+      {/* The past, seen like an old photograph */}
+      <div
+        className="absolute inset-0 transition-opacity duration-700"
+        style={{
+          opacity: past ? 1 : 0,
+          background: "linear-gradient(to bottom, rgba(130,95,40,0.16), rgba(90,60,20,0.24))",
+        }}
+      />
     </div>
   );
 }

@@ -13,12 +13,12 @@ import {
 } from "@/lib/types";
 
 /** Screen-reader label in the spooky-ui.md format (costume-polish Requirement 4) */
-export function tombstoneAriaLabel(app: Application, risen = false): string {
+export function tombstoneAriaLabel(app: Application, risen = false, today?: string): string {
   const verb = app.status === "Ghosted" ? "ghosted" : "rejected";
   const datePart = app.dateOfDeath ? `, ${verb} ${formatLocalDate(app.dateOfDeath)}` : "";
   const statePart = risen
     ? ", risen again as a new application"
-    : isReadyToResurrect(app)
+    : isReadyToResurrect(app, today)
       ? ", ready to resurrect"
       : "";
   return `Grave: ${app.role} at ${app.company}${datePart}${statePart}`;
@@ -37,7 +37,8 @@ export function Tombstone({ application, today, risen = false, onClick }: Tombst
   const style = application.stageOfDeath
     ? STAGE_TO_TOMBSTONE[application.stageOfDeath]
     : "simple";
-  const ready = isReadyToResurrect(application) && !risen;
+  // Judged on the day shown, so walking through time shows when it became ready
+  const ready = isReadyToResurrect(application, today) && !risen;
   const weathering = graveWeathering(application.dateOfDeath, today);
   const tilt = graveTilt(application.id, weathering);
 
@@ -49,7 +50,7 @@ export function Tombstone({ application, today, risen = false, onClick }: Tombst
         hover:scale-105 focus-visible:scale-105 pb-5
         ${ready ? "animate-grave-glow rounded-t-lg" : ""}
       `}
-      aria-label={tombstoneAriaLabel(application, risen)}
+      aria-label={tombstoneAriaLabel(application, risen, today)}
     >
       {/* Mist off a fresh grave rises behind the stone, so it never covers the text */}
       {weathering === "fresh" && !risen && <RisingMist />}
@@ -433,14 +434,16 @@ function Weather({ weathering }: { weathering: Weathering }) {
 export function GhostFigure({
   application,
   ghostThresholdDays,
+  now,
   onClick,
 }: {
   application: Application;
   ghostThresholdDays: number;
+  /** The clock to count silence by: the scene's, or the end of a past day */
+  now: number;
   onClick: () => void;
 }) {
-  // Read the clock once per mount: calling Date.now() during render is impure
-  const [daysSilent] = useState(() => daysSince(application.lastUpdated));
+  const daysSilent = daysSince(application.lastUpdated, now);
   // Fades the longer it is silent; red eyes at twice the ghost threshold
   const { opacity, redEyes } = ghostPresence(daysSilent, ghostThresholdDays);
 

@@ -14,7 +14,7 @@ This is a Costume Contest entry: the haunted look must be polished, and every sp
 - Coroner's document = autopsy report, with the typed report text in font-mono. Its red rubber stamp shows the status: DECEASED (Rejected) or MISSING — PRESUMED DEAD (Ghosted); the case number is the application's id.
 
 ### Omens (the atmosphere follows the data)
-Computed by pure, tested functions in lib/types.ts (computeOmens, graveWeathering, graveTilt, ghostPresence, risenGraveIds). Explained in-app under "Reading the omens"; keep that key in step with this list.
+Computed by pure, tested functions in lib/types.ts (computeOmens, graveWeathering, graveTilt, ghostPresence, risenGraveIds, graveyardAt). Explained in-app under "Reading the omens"; keep that key in step with this list.
 - Moon colour = deaths in the last 30 days: pale (none), amber (1–2), blood red (3 or more). The stats bar states the number, so the meaning never depends on colour alone.
 - A bleeding title = the same blood moon (3 or more deaths in 30 days). The blood stays clear of the subtitle.
 - Eyes blinking in the dark at the page's edges = graves with no autopsy yet (up to four pairs); they close once the coroner examines them.
@@ -26,6 +26,7 @@ Computed by pure, tested functions in lib/types.ts (computeOmens, graveWeatherin
 - An open, empty grave (earth thrown up around a dark pit, labelled "☽ Risen") = it has risen: a new application was started from it. Each grave rises once, so the hand and glow are gone. The risen application shows "☽ Risen · done/total" among the living, for its prevention plan.
 - A ghost fades the longer it is silent; at twice the ghost threshold its eyes turn red and it glitches in and out.
 - Interface feedback, not omens: a grave shudders on hover or focus (it can be opened), and dialogs rise into view.
+- Walking through time (⏳ under the stats): the whole scene shows the graveyard as it stood on a past day (`graveyardAt`), so every omen above replays. A sepia tint and a gold banner with the date say it is the past. Lightning and sounds follow only real changes, so the walk is silent. Clicking anything in the past opens the real, current record.
 - Lightning = a new grave just appeared. Never under prefers-reduced-motion, and never behind the centred title and stats.
 - ECG trace = the coroner is examining (an AI request is running).
 
