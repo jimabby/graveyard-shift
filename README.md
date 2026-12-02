@@ -19,9 +19,10 @@ A local-first job-hunt tracker that turns every rejection into a tombstone. Each
 - **Paste a rejection email.** Paste the email and the coroner reads the company, role, stage and date into the form for you to check. If you already have that application open, it offers to mark it as rejected instead of making a duplicate.
 - **Check Gmail.** Sign in with Google (read-only) and the coroner lists rejection emails from your last 90 days; examine one and it goes through the same flow as a pasted email. The Google access stays in your browser and nothing is saved. While the Google project is in testing mode, only accounts added as test users can connect (see below).
 - **Ghosts.** Applications with no news for 30 days (you choose) become ghosts. One click drafts a polite, plain follow-up email for the recruiter.
-- **Resurrection.** When the cooldown ends, the grave glows. Resurrecting it starts a new application with the coroner's prevention plan as a checklist.
-- **Coroner's dashboard.** Where your applications die most, the most common fatal wounds, and upcoming resurrections.
-- **Omens.** The night itself reads your data. After three deaths in a month the moon turns blood red and the title bleeds; eyes watch from the dark for every grave the coroner hasn't examined, and close once it has; ravens circle while applications wait for news; fog thickens with every ghost; the edges darken as more applications die; graves age from fresh, misting earth to cracked, mossy, leaning stones; skeletal hands claw out of graves that are ready to resurrect; long-silent ghosts fade, their eyes burn red and they glitch in and out; and lightning strikes when an application dies. "Reading the omens" explains each one in the app, and every animation stops for people who ask their system for reduced motion.
+- **Resurrection.** When the cooldown ends, the grave glows and a skeletal hand claws out of it. Resurrecting it starts a new application that carries the coroner's prevention plan as a checklist to tick off ("☽ Risen · 1/3" among the living), and the old grave stands open and empty. Each grave rises once.
+- **Coroner's dashboard.** Where your applications die most, the most common fatal wounds, upcoming resurrections, and **the coroner's verdict**: he reads every autopsy together and names the pattern that keeps killing your applications, with three steps to break it.
+- **Share a tombstone.** Save any grave as an image (1200 × 630, the size social sites preview), with its epitaph carved in. It is drawn in your browser; nothing is uploaded.
+- **Omens.** The night itself reads your data. After three deaths in a month the moon turns blood red and the title bleeds; eyes watch from the dark for every grave the coroner hasn't examined, and close once it has; ravens circle while applications wait for news; fog thickens with every ghost; the edges darken as more applications die; graves age from fresh, misting earth to cracked, mossy, leaning stones; skeletal hands claw out of graves that are ready to resurrect, and a grave that has risen stands open and empty; long-silent ghosts fade, their eyes burn red and they glitch in and out; and lightning strikes when an application dies. "Reading the omens" explains each one in the app, and every animation stops for people who ask their system for reduced motion.
 - **Sound (off until you press 🔊).** An original, slightly out-of-tune music-box waltz over night wind, plus sounds that mean something: thunder and a tolling bell for a death, a wail for a new ghost, a heartbeat for "Still Alive", a rising chime for a resurrection. Everything is synthesised in the browser; there are no audio files.
 - **Bring your own AI key.** Use the shared server key, or enter your own key for Claude, ChatGPT, Gemini or DeepSeek under ⚙ Settings. It is stored only in your browser.
 - **Your data stays yours.** Everything is stored in your browser (IndexedDB), with no server database and no accounts. It survives closing the browser; the app asks the browser to keep it even when the disk runs low, and once three or more applications aren't in a backup it suggests ⬇ Export (demo data excepted). Export and import it as JSON, or delete any record. Clearing the browser's site data, or using a private window, removes it.
@@ -88,7 +89,7 @@ Tests use [Vitest](https://vitest.dev/) with [fast-check](https://fast-check.io/
 2. Import the project at [vercel.com/new](https://vercel.com/new).
 3. Add the server key as environment variables in the Vercel project settings: either `ANTHROPIC_API_KEY`, or `AI_BASE_URL`, `AI_MODEL` and `AI_API_KEY` for an OpenAI-compatible service (these win when all three are set).
 4. Click **Deploy**. Vercel auto-detects Next.js and uses the config in `vercel.json`.
-5. Set a monthly spend limit with your AI provider: a public demo URL lets anyone use the server key.
+5. Set a monthly spend limit with your AI provider: a public demo URL lets anyone use the server key. The app also limits each address to 40 AI requests an hour on the server key (requests with the user's own key are not limited).
 
 Alternatively, use the Vercel CLI:
 
@@ -107,7 +108,7 @@ vercel --prod
 | Language | TypeScript 5 |
 | Styling | Tailwind CSS 3 |
 | Local DB | Dexie 4 (IndexedDB) |
-| AI | Server default: Anthropic Claude (`claude-opus-4-5`) or any OpenAI-compatible service (e.g. DeepSeek V4.1 Flash on an inference cloud). Users' own keys: Claude, ChatGPT (`gpt-5`), Gemini (newest Flash) or DeepSeek (`deepseek-flash`) |
+| AI | Server default: Anthropic Claude (`claude-sonnet-5-5`) or any OpenAI-compatible service (e.g. DeepSeek V4.1 Flash on an inference cloud). Users' own keys: Claude, ChatGPT (`gpt-5`), Gemini (newest Flash) or DeepSeek (`deepseek-flash`) |
 | Testing | Vitest + fast-check |
 
 ---
@@ -186,7 +187,7 @@ The spec defined Properties 1–15 explicitly, each with a named invariant and r
 - **Property 12** (*isReadyToResurrect iff resurrectionDate ≤ today*): uses `isoDateArb` to generate arbitrary YYYY-MM-DD strings and checks the string comparison against `getLocalDateString()`.
 - **Property 15** (*exportData / importData round-trip*): `importData(exportData(apps))` deeply equals `apps` for any array of applications.
 
-The tests live in `__tests__/properties.test.ts`. With the later additions there are 52, and all pass.
+The tests live in `__tests__/properties.test.ts`. With the later additions there are 91, and all pass.
 
 ### Steering files — what each one controls
 

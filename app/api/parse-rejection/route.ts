@@ -8,6 +8,7 @@ import { callAi, CoronerError, resolveAiTarget } from "@/lib/aiProvider";
 import {
   capText,
   coronerErrorResponse,
+  limitServerKey,
   missingKeyResponse,
   providerFrom,
   userKeyFrom,
@@ -37,6 +38,7 @@ export async function POST(request: NextRequest) {
 
     const target = resolveAiTarget(userKeyFrom(body), providerFrom(body), process.env);
     if (!target) return missingKeyResponse();
+    limitServerKey(request.headers, body);
 
     const email = capText(body.email, MAX_LONG_TEXT);
     if (!email.trim()) {

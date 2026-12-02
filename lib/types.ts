@@ -49,6 +49,7 @@ export interface Application {
   cooldownMonths: number;   // default 6
   resurrectionDate?: string; // ISO date string
   parentGraveId?: number;   // id of the grave this was resurrected from
+  preventionPlan?: string[]; // the coroner's prevention plan, copied from the grave at resurrection
   preventionPlanChecklist?: boolean[]; // tracks checklist state for resurrected apps
   lastUpdated: string;      // ISO datetime for ghost detection
   ghostFollowUpDraft?: string; // AI-generated follow-up email
@@ -68,6 +69,20 @@ export interface AppSettings {
   userApiKey?: string; // stored only in this browser's IndexedDB; never logged
   lastBackupAt?: string; // ISO datetime of the last ⬇ Export
   lastBackupMaxId?: number; // highest application id covered by a backup (or by demo data)
+  verdict?: SavedVerdict; // the coroner's last verdict on the pattern across autopsies
+}
+
+/** The coroner's reading of what keeps killing the applications (POST /api/verdict) */
+export interface CoronerVerdict {
+  pattern: string; // a short headline naming the recurring cause
+  verdict: string; // two or three sentences
+  advice: string[]; // exactly 3 concrete actions
+}
+
+/** A verdict as saved in settings, with what it was based on */
+export interface SavedVerdict extends CoronerVerdict {
+  basedOn: number; // how many autopsies it read
+  at: string; // ISO datetime
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -175,6 +190,7 @@ export interface DashboardStats {
   rejected: number;
   ghosted: number;
   readyToResurrect: number;
+  risen: number; // graves that have already risen as a new application
   byStage: Record<string, number>;
   topFatalWounds: Array<{ wound: string; count: number }>;
   upcomingResurrections: Application[];
@@ -187,7 +203,10 @@ export function computeDashboardStats(applications: Application[]): DashboardSta
 
   const rejected = graves.filter((a) => a.status === "Rejected").length;
   const ghosted = graves.filter((a) => a.status === "Ghosted").length;
-  const readyToResurrect = graves.filter(isReadyToResurrect).length;
+  // A grave that has already risen is not waiting to rise again
+  const risenIds = risenGraveIds(applications);
+  const risen = graves.filter((a) => a.id != null && risenIds.has(a.id)).length;
+  const readyToResurrect = graves.filter((a) => canResurrect(a, risenIds)).length;
 
   // Deaths by stage
   const byStage: Record<string, number> = {};
@@ -219,7 +238,8 @@ export function computeDashboardStats(applications: Application[]): DashboardSta
       (a) =>
         a.resurrectionDate != null &&
         a.resurrectionDate > today &&
-        a.resurrectionDate <= sevenDaysFromNow
+        a.resurrectionDate <= sevenDaysFromNow &&
+        !(a.id != null && risenIds.has(a.id))
     )
     .sort((a, b) =>
       (a.resurrectionDate ?? "").localeCompare(b.resurrectionDate ?? "")
@@ -230,6 +250,7 @@ export function computeDashboardStats(applications: Application[]): DashboardSta
     rejected,
     ghosted,
     readyToResurrect,
+    risen,
     byStage,
     topFatalWounds,
     upcomingResurrections,
@@ -294,6 +315,9 @@ function sanitiseImportedApplication(raw: unknown): Application | null {
   if (isDateString(r.resurrectionDate)) app.resurrectionDate = r.resurrectionDate;
   if (validateAutopsyReport(r.autopsy)) app.autopsy = r.autopsy;
   if (typeof r.parentGraveId === "number") app.parentGraveId = r.parentGraveId;
+  if (Array.isArray(r.preventionPlan) && r.preventionPlan.every((s) => typeof s === "string")) {
+    app.preventionPlan = r.preventionPlan;
+  }
   if (Array.isArray(r.preventionPlanChecklist) && r.preventionPlanChecklist.every((b) => typeof b === "boolean")) {
     app.preventionPlanChecklist = r.preventionPlanChecklist;
   }
@@ -429,11 +453,12 @@ export function buildResurrectedApplication(
   grave: Application,
   checklist: boolean[]
 ): Omit<Application, "id"> {
-  return {
+  const risen: Omit<Application, "id"> = {
     company: grave.company,
     role: grave.role,
     dateApplied: getLocalDateString(),
-    stage: grave.stage ?? "Applied",
+    // A new application starts from the beginning, wherever the old one died
+    stage: "Applied",
     status: "Active",
     notes: "",
     rejectionEmail: "",
@@ -442,6 +467,56 @@ export function buildResurrectedApplication(
     parentGraveId: grave.id,
     preventionPlanChecklist: checklist,
   };
+  // The plan travels with the new application, so it survives the grave's deletion
+  if (grave.autopsy?.preventionPlan) risen.preventionPlan = [...grave.autopsy.preventionPlan];
+  return risen;
+}
+
+/** Ids of graves that have risen: a later application names each as its parent */
+export function risenGraveIds(applications: Application[]): Set<number> {
+  const ids = new Set<number>();
+  for (const a of applications) {
+    if (typeof a.parentGraveId === "number") ids.add(a.parentGraveId);
+  }
+  return ids;
+}
+
+/** Ready to resurrect and not risen yet: each grave rises once */
+export function canResurrect(grave: Application, risenIds: Set<number>): boolean {
+  return isReadyToResurrect(grave) && !(grave.id != null && risenIds.has(grave.id));
+}
+
+/** "2 of 3": how much of a risen application's prevention plan is done */
+export function planProgress(app: Application): { done: number; total: number } | null {
+  const total = app.preventionPlan?.length ?? app.preventionPlanChecklist?.length ?? 0;
+  if (total === 0) return null;
+  const done = (app.preventionPlanChecklist ?? []).slice(0, total).filter(Boolean).length;
+  return { done, total };
+}
+
+// ─── Form checks ──────────────────────────────────────────────────────────────
+
+/**
+ * What's wrong with a date of death, or null: it can't come before the
+ * application or after today. All dates are YYYY-MM-DD, so strings compare.
+ */
+export function deathDateProblem(
+  dateApplied: string,
+  dateOfDeath: string,
+  today: string
+): string | null {
+  if (dateOfDeath > today) return "A death can't be dated in the future.";
+  if (dateApplied && dateOfDeath < dateApplied) {
+    return "It can't have died before you applied. Check both dates.";
+  }
+  return null;
+}
+
+/** The ghost threshold typed into the toolbar: a whole number of days from 1 to 365, or null */
+export function parseGhostThreshold(text: string): number | null {
+  if (!/^\d{1,3}$/.test(text.trim())) return null;
+  const days = Number(text.trim());
+  return days >= 1 && days <= 365 ? days : null;
 }
 
 // ─── Rejection email intake (rejection-email-intake spec) ─────────────────────
@@ -492,6 +567,14 @@ export function buildIntakeInitialValues(
 }
 
 /**
+ * A model's reply without its <think>…</think> blocks: some hosts put a
+ * reasoning model's thinking in the reply itself.
+ */
+export function stripThinking(text: string): string {
+  return text.replace(/<think>[\s\S]*?<\/think>/gi, "").trim();
+}
+
+/**
  * Reads JSON a model wrote as text. Tolerates ```json fences, a <think>…</think>
  * block (some hosts put a reasoning model's thinking in the reply), and words
  * around a single JSON object. Returns null when there is no JSON to read.
@@ -505,7 +588,7 @@ export function parseModelJson(text: string): unknown {
     }
   };
 
-  const cleaned = text.replace(/<think>[\s\S]*?<\/think>/gi, "").trim();
+  const cleaned = stripThinking(text);
   const fenced = cleaned.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
   const direct = tryParse(fenced ? fenced[1] : cleaned);
   if (direct.ok) return direct.value;
@@ -620,4 +703,69 @@ export const BACKUP_NUDGE_AT = 3;
 export function unbackedCount(applications: Application[], lastBackupMaxId: number | undefined): number {
   const covered = lastBackupMaxId ?? 0;
   return applications.filter((a) => (a.id ?? 0) > covered).length;
+}
+
+// ─── The coroner's verdict across autopsies (POST /api/verdict) ──────────────
+
+/** One examined grave, as the verdict route reads it */
+export interface VerdictCase {
+  company: string;
+  role: string;
+  stage: string;
+  causeOfDeath: string;
+  fatalWound: string;
+  contributingFactors: string[];
+}
+
+/** The verdict reads at most this many autopsies, the most recent deaths first */
+export const MAX_VERDICT_CASES = 20;
+/** ...and needs at least this many to see a pattern */
+export const MIN_VERDICT_CASES = 2;
+/** Longest finding (cause, wound or factor) the verdict route accepts */
+export const MAX_FINDING_TEXT = 500;
+
+/** The examined graves to send for a verdict, most recent death first */
+export function buildVerdictCases(applications: Application[]): VerdictCase[] {
+  return applications
+    .filter((a): a is Application & { autopsy: AutopsyReport } => isGrave(a.status) && !!a.autopsy)
+    .sort((a, b) => (b.dateOfDeath ?? "").localeCompare(a.dateOfDeath ?? ""))
+    .slice(0, MAX_VERDICT_CASES)
+    .map((a) => ({
+      company: a.company,
+      role: a.role,
+      stage: a.stageOfDeath ?? a.stage,
+      causeOfDeath: a.autopsy.causeOfDeath,
+      fatalWound: a.autopsy.fatalWound,
+      contributingFactors: a.autopsy.contributingFactors,
+    }));
+}
+
+/**
+ * The server's copy of the cases a request sent: at most MAX_VERDICT_CASES,
+ * every text capped, anything malformed dropped. Never throws.
+ */
+export function sanitiseVerdictCases(raw: unknown): VerdictCase[] {
+  if (!Array.isArray(raw)) return [];
+  const cases: VerdictCase[] = [];
+  for (const item of raw.slice(0, MAX_VERDICT_CASES)) {
+    if (item === null || typeof item !== "object") continue;
+    const r = item as Record<string, unknown>;
+    const causeOfDeath = capText(r.causeOfDeath, MAX_FINDING_TEXT);
+    const fatalWound = capText(r.fatalWound, MAX_FINDING_TEXT);
+    if (!causeOfDeath && !fatalWound) continue;
+    cases.push({
+      company: capText(r.company, MAX_SHORT_TEXT),
+      role: capText(r.role, MAX_SHORT_TEXT),
+      stage: capText(r.stage, MAX_SHORT_TEXT),
+      causeOfDeath,
+      fatalWound,
+      contributingFactors: Array.isArray(r.contributingFactors)
+        ? r.contributingFactors
+            .slice(0, 3)
+            .map((f) => capText(f, MAX_FINDING_TEXT))
+            .filter((f) => f.length > 0)
+        : [],
+    });
+  }
+  return cases;
 }

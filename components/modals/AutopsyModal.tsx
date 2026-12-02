@@ -5,7 +5,14 @@ import { Modal } from "./Modal";
 import { DeleteButton } from "@/components/ui/DeleteButton";
 import { Flatline } from "@/components/ui/Flatline";
 import type { Application, AutopsyReport } from "@/lib/types";
-import { isReadyToResurrect, getLocalDateString, formatLocalDate } from "@/lib/types";
+import {
+  isReadyToResurrect,
+  getLocalDateString,
+  formatLocalDate,
+  deathDateProblem,
+} from "@/lib/types";
+import { drawTombstoneCard, tombstoneFileName } from "@/lib/shareCard";
+import { saveFile } from "@/lib/backup";
 
 interface AutopsyModalProps {
   application: Application;
@@ -16,6 +23,14 @@ interface AutopsyModalProps {
   autopsyError?: string;
   onMarkRejected?: (app: Application, date: string, rejectionEmail?: string) => void;
   onDelete?: () => void;
+  /** The application this grave rose as, once it has risen */
+  risenAs?: Application;
+  /** The grave a risen application came from, if it still exists */
+  parentGrave?: Application;
+  /** Opens another application's dialog (the risen one, or the old grave) */
+  onOpenApplication?: (app: Application) => void;
+  /** Saves the ticks on a risen application's prevention plan */
+  onSavePlanChecklist?: (checklist: boolean[]) => void;
 }
 
 export function AutopsyModal({
@@ -27,17 +42,43 @@ export function AutopsyModal({
   autopsyError,
   onMarkRejected,
   onDelete,
+  risenAs,
+  parentGrave,
+  onOpenApplication,
+  onSavePlanChecklist,
 }: AutopsyModalProps) {
   const [loading, setLoading] = useState(false);
   const [localError, setLocalError] = useState("");
   const [showRejectPicker, setShowRejectPicker] = useState(false);
   const [rejectDate, setRejectDate] = useState(getLocalDateString());
   const [rejectionEmailDraft, setRejectionEmailDraft] = useState("");
+  const [saving, setSaving] = useState(false);
   const pickerId = useId();
 
   const isGrave =
     application.status === "Rejected" || application.status === "Ghosted";
-  const ready = isReadyToResurrect(application);
+  // Each grave rises once
+  const ready = isReadyToResurrect(application) && !risenAs;
+  const rejectProblem = rejectDate
+    ? deathDateProblem(application.dateApplied, rejectDate, getLocalDateString())
+    : null;
+  // A risen application carries the plan; older records only point at their grave
+  const plan = application.preventionPlan ?? parentGrave?.autopsy?.preventionPlan ?? [];
+
+  async function saveImage() {
+    setSaving(true);
+    setLocalError("");
+    try {
+      const png = await drawTombstoneCard(application);
+      saveFile(png, tombstoneFileName(application.company));
+    } catch (err) {
+      setLocalError(
+        err instanceof Error ? err.message : "The stonemason dropped his chisel. Try again."
+      );
+    } finally {
+      setSaving(false);
+    }
+  }
 
   async function handleAutopsy() {
     setLoading(true);
@@ -177,13 +218,27 @@ export function AutopsyModal({
               application={application}
               ready={ready}
               onResurrect={onResurrect}
+              risenAs={risenAs}
+              onOpenRisen={risenAs && onOpenApplication ? () => onOpenApplication(risenAs) : undefined}
             />
           )}
         </>
       )}
 
+      {/* A risen application: the coroner's plan for this second life */}
+      {!isGrave && application.parentGraveId != null && plan.length > 0 && (
+        <PlanChecklist
+          plan={plan}
+          initial={application.preventionPlanChecklist}
+          parentGrave={parentGrave}
+          onChange={onSavePlanChecklist}
+          onOpenGrave={
+            parentGrave && onOpenApplication ? () => onOpenApplication(parentGrave) : undefined
+          }
+        />
+      )}
       {/* Footer actions */}
-      <div className="flex justify-between gap-3 mt-6 pt-4" style={{ borderTop: "1px solid rgba(255,255,255,0.06)" }}>
+      <div className="flex items-start justify-between gap-3 mt-6 pt-4" style={{ borderTop: "1px solid rgba(255,255,255,0.06)" }}>
         <div className="flex gap-2 flex-wrap">
           <button
             onClick={onEdit}
@@ -192,6 +247,17 @@ export function AutopsyModal({
           >
             ✏ Edit
           </button>
+          {isGrave && (
+            <button
+              onClick={saveImage}
+              disabled={saving}
+              className="text-sm px-4 py-2 rounded transition-colors hover:bg-white/5 focus-visible:ring-2 focus-visible:ring-grave-glow disabled:opacity-50 text-grave-muted"
+              style={{ border: "1px solid rgba(255,255,255,0.1)" }}
+              title="Save this tombstone as an image to share"
+            >
+              {saving ? "⏳ Carving…" : "🖼 Save as image"}
+            </button>
+          )}
           {application.status === "Active" && onMarkRejected && (
             <button
               onClick={() => {
@@ -237,7 +303,10 @@ export function AutopsyModal({
             <input
               type="date"
               value={rejectDate}
+              min={application.dateApplied}
               max={getLocalDateString()}
+              aria-invalid={rejectProblem !== null}
+              aria-describedby={rejectProblem ? `${pickerId}-problem` : undefined}
               onChange={(e) => setRejectDate(e.target.value)}
               className="text-sm rounded px-2 py-1 focus-visible:ring-2 focus-visible:ring-grave-glow text-grave-fog"
               style={{
@@ -246,6 +315,11 @@ export function AutopsyModal({
               }}
             />
           </label>
+          {rejectProblem && (
+            <p id={`${pickerId}-problem`} className="text-xs text-grave-rise" role="alert">
+              {rejectProblem}
+            </p>
+          )}
           <label className="block text-xs text-grave-rise">
             Rejection email (optional)
             <textarea
@@ -268,7 +342,7 @@ export function AutopsyModal({
                 setShowRejectPicker(false);
                 setRejectionEmailDraft("");
               }}
-              disabled={!rejectDate}
+              disabled={!rejectDate || rejectProblem !== null}
               className="text-sm px-4 py-1.5 rounded transition-all hover:scale-105 focus-visible:ring-2 focus-visible:ring-grave-glow disabled:opacity-50 disabled:cursor-not-allowed text-grave-rise"
               style={{
                 background: "rgba(139,26,26,0.25)",
@@ -434,11 +508,42 @@ function ResurrectionPanel({
   application,
   ready,
   onResurrect,
+  risenAs,
+  onOpenRisen,
 }: {
   application: Application;
   ready: boolean;
   onResurrect: () => void;
+  risenAs?: Application;
+  onOpenRisen?: () => void;
 }) {
+  if (risenAs) {
+    return (
+      <div
+        className="mt-5 p-4 rounded"
+        style={{ background: "rgba(255,255,255,0.03)", border: "1px solid rgba(124,92,191,0.25)" }}
+        aria-label="Resurrection status"
+      >
+        <div className="flex items-center justify-between flex-wrap gap-3">
+          <div>
+            <div className="text-xs font-spooky text-grave-lift">☽ Risen — the grave stands empty</div>
+            <div className="text-xs mt-0.5 text-grave-muted">
+              Reapplied {fmtDate(risenAs.dateApplied)} · now {risenAs.status}
+            </div>
+          </div>
+          {onOpenRisen && (
+            <button
+              onClick={onOpenRisen}
+              className="px-4 py-2 text-sm rounded transition-colors hover:bg-white/5 focus-visible:ring-2 focus-visible:ring-grave-glow text-grave-lift"
+              style={{ border: "1px solid rgba(124,92,191,0.5)" }}
+            >
+              Visit the living →
+            </button>
+          )}
+        </div>
+      </div>
+    );
+  }
   return (
     <div
       className="mt-5 p-4 rounded"
@@ -473,6 +578,84 @@ function ResurrectionPanel({
         )}
       </div>
     </div>
+  );
+}
+
+/** A risen application's prevention plan, ticked off as the steps are done */
+function PlanChecklist({
+  plan,
+  initial,
+  parentGrave,
+  onChange,
+  onOpenGrave,
+}: {
+  plan: string[];
+  initial?: boolean[];
+  parentGrave?: Application;
+  onChange?: (checklist: boolean[]) => void;
+  onOpenGrave?: () => void;
+}) {
+  const [checked, setChecked] = useState<boolean[]>(() => plan.map((_, i) => initial?.[i] ?? false));
+  const done = checked.filter(Boolean).length;
+
+  function toggle(i: number) {
+    const next = checked.map((c, j) => (j === i ? !c : c));
+    setChecked(next);
+    onChange?.(next);
+  }
+
+  return (
+    <section
+      className="mb-2 p-4 rounded"
+      style={{ background: "rgba(124,92,191,0.08)", border: "1px solid rgba(124,92,191,0.3)" }}
+      aria-label="Prevention plan from the coroner"
+    >
+      <div className="flex items-baseline justify-between gap-3 flex-wrap mb-3">
+        <h3 className="font-spooky text-sm text-grave-lift">☽ Risen from the grave: the coroner&apos;s plan</h3>
+        <span className="text-xs text-grave-muted" aria-live="polite">
+          {done} of {plan.length} done
+        </span>
+      </div>
+      <div className="space-y-2" role="group" aria-label="Prevention plan checklist">
+        {plan.map((step, i) => (
+          <label
+            key={i}
+            className="flex items-start gap-3 p-2.5 rounded cursor-pointer transition-colors duration-150 focus-within:ring-2 focus-within:ring-grave-glow"
+            style={{
+              background: checked[i] ? "rgba(74,138,90,0.1)" : "rgba(255,255,255,0.03)",
+              border: `1px solid ${checked[i] ? "rgba(74,138,90,0.3)" : "rgba(255,255,255,0.06)"}`,
+            }}
+          >
+            <span
+              className="mt-0.5 w-5 h-5 flex-shrink-0 rounded flex items-center justify-center text-xs text-grave-alive"
+              style={{
+                background: checked[i] ? "rgba(74,138,90,0.4)" : "rgba(255,255,255,0.05)",
+                border: `1px solid ${checked[i] ? "rgba(74,138,90,0.6)" : "rgba(255,255,255,0.1)"}`,
+              }}
+              aria-hidden="true"
+            >
+              {checked[i] ? "✓" : ""}
+            </span>
+            <input type="checkbox" checked={checked[i]} onChange={() => toggle(i)} className="sr-only" aria-label={step} />
+            <span className={`text-sm ${checked[i] ? "line-through text-grave-muted" : "text-grave-fog"}`}>{step}</span>
+          </label>
+        ))}
+      </div>
+      {parentGrave?.dateOfDeath && (
+        <p className="mt-3 text-xs text-grave-muted">
+          From the autopsy of the application that died {fmtDate(parentGrave.dateOfDeath)}.{" "}
+          {onOpenGrave && (
+            <button
+              type="button"
+              onClick={onOpenGrave}
+              className="underline underline-offset-2 rounded hover:text-grave-label focus-visible:ring-2 focus-visible:ring-grave-glow"
+            >
+              Visit the old grave
+            </button>
+          )}
+        </p>
+      )}
+    </section>
   );
 }
 

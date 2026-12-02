@@ -9,7 +9,8 @@ graveyard-shift/
 │   └── api/
 │       ├── autopsy/route.ts         # POST /api/autopsy — autopsy report
 │       ├── follow-up/route.ts       # POST /api/follow-up — ghost follow-up draft
-│       └── parse-rejection/route.ts # POST /api/parse-rejection — facts from a pasted rejection email
+│       ├── parse-rejection/route.ts # POST /api/parse-rejection — facts from a pasted rejection email
+│       └── verdict/route.ts         # POST /api/verdict — the pattern across several autopsies
 │
 ├── components/
 │   ├── graveyard/
@@ -17,12 +18,12 @@ graveyard-shift/
 │   │   ├── MoonAndSky.tsx      # Decorative sky, moon, stars and fog
 │   │   └── Tombstone.tsx       # Individual tombstone + GhostFigure for stale applications
 │   ├── dashboard/
-│   │   └── Dashboard.tsx       # Stats view (grave counts, by-stage breakdown)
+│   │   └── Dashboard.tsx       # Stats view (grave counts, by-stage breakdown) and the coroner's verdict
 │   ├── forms/
 │   │   └── ApplicationForm.tsx # Add / edit application form (accepts prefilled initialValues)
 │   ├── modals/
 │   │   ├── Modal.tsx                # Generic modal wrapper (focus trap, initialFocusSelector)
-│   │   ├── AutopsyModal.tsx         # Autopsy report, Mark as Rejected, delete
+│   │   ├── AutopsyModal.tsx         # Autopsy report, Mark as Rejected, delete, save as image, risen plan checklist
 │   │   ├── GhostModal.tsx           # Ghost actions (follow-up, mark alive, bury)
 │   │   ├── RejectionIntakeModal.tsx # Paste a rejection email → match or prefilled form
 │   │   ├── GmailModal.tsx           # Check Gmail: Google sign-in, list rejection emails, hand one to intake
@@ -35,12 +36,14 @@ graveyard-shift/
 ├── lib/
 │   ├── types.ts                # All domain types, constants, and pure helpers
 │   ├── db.ts                   # Dexie DB definition (version 2) and settings helpers
-│   ├── autopsy.ts              # Tool schemas and validators: autopsy report, parsed rejection
+│   ├── autopsy.ts              # Tool schemas and validators: autopsy report, parsed rejection, verdict
 │   ├── aiProvider.ts           # callAi: the only code that talks to Anthropic / OpenAI / Gemini / DeepSeek
-│   ├── apiHelpers.ts           # missingKeyResponse, coronerErrorResponse, userKeyFrom, providerFrom
+│   ├── apiHelpers.ts           # missingKeyResponse, coronerErrorResponse, userKeyFrom, providerFrom, limitServerKey
+│   ├── rateLimit.ts            # Per-address limit on the shared server key
+│   ├── shareCard.ts            # Draws a grave as a shareable PNG tombstone (browser only; wrapText is pure)
 │   ├── sound.ts                # Synthesised music and event sounds (Web Audio, off by default)
 │   ├── gmail.ts                # Gmail search and reading (browser only; token never leaves it)
-│   ├── backup.ts               # Ask the browser to keep the data; download a JSON backup
+│   ├── backup.ts               # Ask the browser to keep the data; download a JSON backup; saveFile
 │   └── sampleData.ts           # Demo data (fictional companies only)
 │
 ├── __tests__/

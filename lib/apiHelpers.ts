@@ -2,6 +2,7 @@
 
 import { NextResponse } from "next/server";
 import { CORONER_MESSAGES, CoronerError } from "./aiProvider";
+import { clientAddress, serverKeyLimiter } from "./rateLimit";
 
 // The caps are pure, so they live (and are tested) in lib/types.ts
 export { capText, MAX_LONG_TEXT, MAX_SHORT_TEXT } from "./types";
@@ -50,4 +51,18 @@ export function userKeyFrom(body: Record<string, unknown>): string | undefined {
 /** The provider the request asked for, when it sent a string */
 export function providerFrom(body: Record<string, unknown>): string | undefined {
   return typeof body.provider === "string" ? body.provider : undefined;
+}
+
+/**
+ * Throws a 429 CoronerError when this address has used the shared server key
+ * too often in the last hour. Requests with the user's own key pass freely.
+ */
+export function limitServerKey(headers: Headers, body: Record<string, unknown>): void {
+  if (userKeyFrom(body)) return;
+  if (!serverKeyLimiter(clientAddress(headers))) {
+    throw new CoronerError(
+      "The coroner has examined enough bodies from your address for one hour. Try again later, or use your own AI key under ⚙ Settings.",
+      429
+    );
+  }
 }

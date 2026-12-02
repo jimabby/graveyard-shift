@@ -29,12 +29,17 @@ export async function downloadBackup(): Promise<number> {
   const blob = new Blob([JSON.stringify({ applications: apps }, null, 2)], {
     type: "application/json",
   });
+  saveFile(blob, `graveyard-shift-${getLocalDateString()}.json`);
+  return apps.reduce((max, a) => Math.max(max, a.id ?? 0), 0);
+}
+
+/** Hands the browser a file to download */
+export function saveFile(blob: Blob, fileName: string): void {
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
-  link.download = `graveyard-shift-${getLocalDateString()}.json`;
+  link.download = fileName;
   link.click();
   // Give the download a moment to start before releasing the file
   setTimeout(() => URL.revokeObjectURL(url), 1000);
-  return apps.reduce((max, a) => Math.max(max, a.id ?? 0), 0);
 }

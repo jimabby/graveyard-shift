@@ -41,11 +41,13 @@ export const AI_PROVIDERS: AiProvider[] = ["anthropic", "openai", "gemini", "dee
  * Model per provider. The spec named gpt-4o, gemini-2.0-flash and deepseek-chat;
  * DeepSeek switched deepseek-chat off on 24 July 2026 and OpenAI switches gpt-4o
  * off on 14 January 2027, during judging, so these follow Hiro's current models.
+ * Claude is the current Sonnet: strong enough for an autopsy, and kinder to a
+ * user paying with their own key than Opus.
  * The Gemini entry is a fallback: the newest stable Flash model the key can use
  * is looked up on each call (see geminiModelFor), because Google retires names fast.
  */
 export const DEFAULT_MODEL: Record<AiProvider, string> = {
-  anthropic: "claude-opus-4-5",
+  anthropic: "claude-sonnet-5-5",
   openai: "gpt-5",
   gemini: "gemini-2.5-flash",
   deepseek: "deepseek-flash",

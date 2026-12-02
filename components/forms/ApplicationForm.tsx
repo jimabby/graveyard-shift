@@ -12,6 +12,7 @@ import {
   getLocalDateString,
   buildNewApplication,
   computeResurrectionDate,
+  deathDateProblem,
 } from "@/lib/types";
 
 const STAGES: ApplicationStage[] = [
@@ -41,11 +42,18 @@ export function ApplicationForm({
   const isEdit = !!initial?.id;
   // An edit wins over prefilled values (rejection-email-intake Requirement 6.2)
   const seed = initial ? undefined : initialValues;
+  const [today] = useState(getLocalDateString);
+  // A rejection email rarely says when you applied. Starting from today would
+  // date the application after its own rejection, so start from the rejection
+  // date and ask the user to set the real one.
+  const appliedUnknown = !initial && !seed?.dateApplied && !!seed?.rejectionDate;
 
   const [company, setCompany] = useState(initial?.company ?? seed?.company ?? "");
   const [role, setRole] = useState(initial?.role ?? seed?.role ?? "");
   const [dateApplied, setDateApplied] = useState(
-    initial?.dateApplied ?? seed?.dateApplied ?? getLocalDateString()
+    initial?.dateApplied ??
+      seed?.dateApplied ??
+      (seed?.rejectionDate && seed.rejectionDate < today ? seed.rejectionDate : today)
   );
   const [stage, setStage] = useState<ApplicationStage>(
     initial?.stage ?? seed?.stage ?? "Applied"
@@ -60,11 +68,10 @@ export function ApplicationForm({
   const [cooldownMonths, setCooldownMonths] = useState(
     initial?.cooldownMonths ?? seed?.cooldownMonths ?? defaultCooldownMonths
   );
-  const [rejectionDate, setRejectionDate] = useState(
-    seed?.rejectionDate ?? getLocalDateString()
-  );
-  // Edit path: the day it died, when the edit is what kills it (Requirement 9)
-  const [deathDate, setDeathDate] = useState(getLocalDateString());
+  const [rejectionDate, setRejectionDate] = useState(seed?.rejectionDate ?? today);
+  // Edit path: the day it died. A grave keeps its recorded date unless the user
+  // corrects it; an edit that kills an application starts from today (Requirement 9).
+  const [deathDate, setDeathDate] = useState(initial?.dateOfDeath ?? today);
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   const allowedTransitions: ApplicationStatus[] = initial?.status
@@ -73,8 +80,8 @@ export function ApplicationForm({
       )
     : ["Active", "Rejected"];
 
-  const needsDeathDate =
-    isEdit && (status === "Rejected" || status === "Ghosted") && !initial?.dateOfDeath;
+  // Editing a grave, or an edit that makes one: it needs a date of death
+  const isGraveEdit = isEdit && (status === "Rejected" || status === "Ghosted");
 
   function validate() {
     const e: Record<string, string> = {};
@@ -83,9 +90,20 @@ export function ApplicationForm({
     if (!dateApplied) e.dateApplied = "Date applied is required.";
     if (cooldownMonths < 0 || cooldownMonths > 24)
       e.cooldownMonths = "Cooldown must be 0–24 months.";
-    if (!isEdit && status === "Rejected" && !rejectionDate)
-      e.rejectionDate = "Date rejected is required.";
-    if (needsDeathDate && !deathDate) e.deathDate = "Date of death is required.";
+    if (!isEdit && status === "Rejected") {
+      if (!rejectionDate) e.rejectionDate = "Date rejected is required.";
+      else {
+        const problem = deathDateProblem(dateApplied, rejectionDate, today);
+        if (problem) e.rejectionDate = problem;
+      }
+    }
+    if (isGraveEdit) {
+      if (!deathDate) e.deathDate = "Date of death is required.";
+      else {
+        const problem = deathDateProblem(dateApplied, deathDate, today);
+        if (problem) e.deathDate = problem;
+      }
+    }
     return e;
   }
 
@@ -129,12 +147,18 @@ export function ApplicationForm({
       lastUpdated: new Date().toISOString(),
     };
 
-    // Moving to Rejected/Ghosted for the first time: record the chosen date of death.
-    // An existing dateOfDeath is kept (Requirement 9.4).
-    if (needsDeathDate) {
+    if (isGraveEdit) {
+      // A grave: its date of death (kept unless corrected, Requirement 9.4), the
+      // stage it died at (so a corrected stage reshapes the tombstone) and its
+      // resurrection date follow the form.
       patch.dateOfDeath = deathDate;
       patch.stageOfDeath = stage;
       patch.resurrectionDate = computeResurrectionDate(deathDate, cooldownMonths);
+    } else if (initial?.dateOfDeath) {
+      // Back among the living (a ghosted application revived): no death fields
+      patch.dateOfDeath = undefined;
+      patch.stageOfDeath = undefined;
+      patch.resurrectionDate = undefined;
     }
 
     onSave(patch);
@@ -177,10 +201,16 @@ export function ApplicationForm({
 
       {/* Date + Stage */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <Field label="Date Applied" error={errors.dateApplied} required>
+        <Field
+          label="Date Applied"
+          error={errors.dateApplied}
+          hint={appliedUnknown ? "The email doesn't say when you applied: set the real date." : undefined}
+          required
+        >
           <input
             type="date"
             value={dateApplied}
+            max={today}
             onChange={(e) => setDateApplied(e.target.value)}
             className={inputCls(errors.dateApplied)}
             required
@@ -230,6 +260,8 @@ export function ApplicationForm({
           <input
             type="date"
             value={rejectionDate}
+            min={dateApplied || undefined}
+            max={today}
             onChange={(e) => setRejectionDate(e.target.value)}
             className={inputCls(errors.rejectionDate)}
             required
@@ -238,12 +270,14 @@ export function ApplicationForm({
         </Field>
       )}
 
-      {/* Date of Death — shown when an edit first moves it to Rejected or Ghosted */}
-      {needsDeathDate && (
+      {/* Date of Death — for a grave, or an edit that makes one */}
+      {isGraveEdit && (
         <Field label="Date of Death" error={errors.deathDate} required>
           <input
             type="date"
             value={deathDate}
+            min={dateApplied || undefined}
+            max={today}
             onChange={(e) => setDeathDate(e.target.value)}
             className={inputCls(errors.deathDate)}
             required

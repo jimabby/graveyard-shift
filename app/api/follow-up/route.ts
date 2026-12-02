@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { callAi, CoronerError, resolveAiTarget } from "@/lib/aiProvider";
+import { stripThinking } from "@/lib/types";
 import {
   capText,
   coronerErrorResponse,
+  limitServerKey,
   missingKeyResponse,
   providerFrom,
   userKeyFrom,
@@ -21,6 +23,7 @@ export async function POST(request: NextRequest) {
 
     const target = resolveAiTarget(userKeyFrom(body), providerFrom(body), process.env);
     if (!target) return missingKeyResponse();
+    limitServerKey(request.headers, body);
 
     const role = capText(body.role, MAX_SHORT_TEXT);
     const company = capText(body.company, MAX_SHORT_TEXT);
@@ -53,7 +56,8 @@ Write a brief, professional follow-up email body.`,
       maxTokens: 16000,
     });
 
-    const draft = response.type === "text" ? response.text.trim() : "";
+    // This draft goes to a real recruiter: never include a model's thinking
+    const draft = response.type === "text" ? stripThinking(response.text) : "";
     if (!draft) {
       throw new CoronerError(
         "The ghost's quill froze mid-sentence. Try drafting again in a moment."

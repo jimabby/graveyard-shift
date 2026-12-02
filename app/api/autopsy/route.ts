@@ -5,6 +5,7 @@ import { callAi, CoronerError, resolveAiTarget } from "@/lib/aiProvider";
 import {
   capText,
   coronerErrorResponse,
+  limitServerKey,
   missingKeyResponse,
   providerFrom,
   userKeyFrom,
@@ -33,6 +34,7 @@ export async function POST(request: NextRequest) {
     // User key first, then the server's service (bring-your-own-key Requirement 5)
     const target = resolveAiTarget(userKeyFrom(body), providerFrom(body), process.env);
     if (!target) return missingKeyResponse();
+    limitServerKey(request.headers, body);
 
     // Cap every input so a public deployment can't be fed unbounded text (Requirement 6)
     const role = capText(body.role, MAX_SHORT_TEXT);

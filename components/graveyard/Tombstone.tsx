@@ -13,25 +13,31 @@ import {
 } from "@/lib/types";
 
 /** Screen-reader label in the spooky-ui.md format (costume-polish Requirement 4) */
-export function tombstoneAriaLabel(app: Application): string {
+export function tombstoneAriaLabel(app: Application, risen = false): string {
   const verb = app.status === "Ghosted" ? "ghosted" : "rejected";
   const datePart = app.dateOfDeath ? `, ${verb} ${formatLocalDate(app.dateOfDeath)}` : "";
-  const readyPart = isReadyToResurrect(app) ? ", ready to resurrect" : "";
-  return `Grave: ${app.role} at ${app.company}${datePart}${readyPart}`;
+  const statePart = risen
+    ? ", risen again as a new application"
+    : isReadyToResurrect(app)
+      ? ", ready to resurrect"
+      : "";
+  return `Grave: ${app.role} at ${app.company}${datePart}${statePart}`;
 }
 
 interface TombstoneProps {
   application: Application;
   /** Today's local date (YYYY-MM-DD), for weathering */
   today: string;
+  /** It has already risen as a new application: the grave stands open and empty */
+  risen?: boolean;
   onClick: () => void;
 }
 
-export function Tombstone({ application, today, onClick }: TombstoneProps) {
+export function Tombstone({ application, today, risen = false, onClick }: TombstoneProps) {
   const style = application.stageOfDeath
     ? STAGE_TO_TOMBSTONE[application.stageOfDeath]
     : "simple";
-  const ready = isReadyToResurrect(application);
+  const ready = isReadyToResurrect(application) && !risen;
   const weathering = graveWeathering(application.dateOfDeath, today);
   const tilt = graveTilt(application.id, weathering);
 
@@ -43,10 +49,10 @@ export function Tombstone({ application, today, onClick }: TombstoneProps) {
         hover:scale-105 focus-visible:scale-105 pb-5
         ${ready ? "animate-grave-glow rounded-t-lg" : ""}
       `}
-      aria-label={tombstoneAriaLabel(application)}
+      aria-label={tombstoneAriaLabel(application, risen)}
     >
       {/* Mist off a fresh grave rises behind the stone, so it never covers the text */}
-      {weathering === "fresh" && <RisingMist />}
+      {weathering === "fresh" && !risen && <RisingMist />}
 
       {/* Hovering or focusing a grave makes it shudder: it can be opened */}
       <div className="relative z-10 group-hover:animate-tremble group-focus-visible:animate-tremble">
@@ -80,10 +86,20 @@ export function Tombstone({ application, today, onClick }: TombstoneProps) {
       </div>
       </div>
 
-      {/* The plot of earth the stone stands in: a fresh mound, or settled ground */}
+      {/* The plot of earth the stone stands in: a fresh mound, settled ground, or an empty pit */}
       <div className="absolute inset-0 z-20 pointer-events-none">
-        <GravePlot weathering={weathering} />
+        {risen ? <OpenGrave /> : <GravePlot weathering={weathering} />}
       </div>
+
+      {/* Risen: the grave is empty; its application walks among the living */}
+      {risen && (
+        <div
+          className="absolute -bottom-5 left-1/2 -translate-x-1/2 whitespace-nowrap text-xs font-spooky text-grave-label"
+          aria-hidden="true"
+        >
+          ☽ Risen
+        </div>
+      )}
 
       {/* Ready to resurrect: a hand claws its way out beside the stone */}
       {ready && (
@@ -173,6 +189,37 @@ function GravePlot({ weathering }: { weathering: Weathering }) {
           />
         ) : null
       )}
+    </svg>
+  );
+}
+
+/**
+ * A grave dug open from below: a dark, empty pit in front of the stone, its
+ * earth thrown up on both sides, and a few clods scattered where something climbed out
+ */
+function OpenGrave() {
+  return (
+    <svg
+      aria-hidden="true"
+      className="absolute -bottom-1 left-1/2 -translate-x-1/2 w-[150%] h-12"
+      viewBox="0 0 150 48"
+      preserveAspectRatio="none"
+    >
+      {/* Earth heaped either side */}
+      <path d="M0 48 Q 6 16 28 14 Q 44 14 50 28 L 50 48 Z" fill="#3a2718" />
+      <path d="M150 48 Q 144 16 122 14 Q 106 14 100 28 L 100 48 Z" fill="#3a2718" />
+      <path d="M7 48 Q 14 22 30 21 Q 42 22 47 32 L 47 48 Z" fill="#4d3420" />
+      <path d="M143 48 Q 136 22 120 21 Q 108 22 103 32 L 103 48 Z" fill="#4d3420" />
+      {/* The pit: a lip of torn earth around darkness */}
+      <ellipse cx="75" cy="35" rx="40" ry="11" fill="#2a1c10" />
+      <ellipse cx="75" cy="36.5" rx="34.5" ry="8.5" fill="#030305" />
+      <path d="M40 34 Q 75 20 110 34" stroke="#6b4a2e" strokeWidth="2" fill="none" />
+      {/* Clods flung out */}
+      <circle cx="20" cy="9" r="2.6" fill="#5e4027" />
+      <circle cx="131" cy="8" r="2.2" fill="#5e4027" />
+      <circle cx="56" cy="16" r="1.7" fill="#6b4a2e" />
+      <circle cx="95" cy="15" r="1.9" fill="#6b4a2e" />
+      <circle cx="38" cy="6" r="1.3" fill="#6b4a2e" />
     </svg>
   );
 }

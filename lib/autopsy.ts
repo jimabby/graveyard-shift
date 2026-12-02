@@ -137,3 +137,43 @@ export function validateParsedRejection(value: unknown): value is ParsedRejectio
     CONFIDENCE.includes(v.confidence)
   );
 }
+
+// ─── The coroner's verdict across autopsies (POST /api/verdict) ──────────────
+
+import type { CoronerVerdict } from "./types";
+
+/** Tool schema for POST /api/verdict */
+export const VERDICT_SCHEMA = {
+  type: "object" as const,
+  properties: {
+    pattern: {
+      type: "string",
+      maxLength: 80,
+      description: "A short headline naming the cause that keeps recurring, at most 80 characters.",
+    },
+    verdict: {
+      type: "string",
+      description:
+        "Two or three sentences in the coroner's voice: what keeps killing these applications, citing how many of the cases share it.",
+    },
+    advice: {
+      type: "array",
+      items: { type: "string" },
+      minItems: 3,
+      maxItems: 3,
+      description: "Exactly 3 concrete actions that would break the pattern.",
+    },
+  },
+  required: ["pattern", "verdict", "advice"],
+};
+
+/** Pure type guard for CoronerVerdict. Never throws. */
+export function validateVerdict(value: unknown): value is CoronerVerdict {
+  if (value === null || typeof value !== "object") return false;
+  const v = value as Record<string, unknown>;
+  return (
+    isNonEmptyString(v.pattern) &&
+    isNonEmptyString(v.verdict) &&
+    isArrayOfNonEmptyStrings(v.advice, 3, 3)
+  );
+}

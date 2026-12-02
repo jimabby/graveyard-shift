@@ -1,22 +1,32 @@
 "use client";
 
-import type { Application } from "@/lib/types";
+import { useState } from "react";
+import type { Application, SavedVerdict } from "@/lib/types";
 import {
+  buildVerdictCases,
   computeDashboardStats,
   formatLocalDate,
+  getLocalDateString,
   isReadyToResurrect,
+  MIN_VERDICT_CASES,
 } from "@/lib/types";
+import { Flatline } from "@/components/ui/Flatline";
 
 interface DashboardProps {
   applications: Application[];
+  /** The coroner's last verdict across the autopsies, if one was asked for */
+  verdict?: SavedVerdict;
+  /** Asks the coroner for a new verdict and saves it; throws a user-facing message on failure */
+  onRequestVerdict: () => Promise<void>;
 }
 
-export function Dashboard({ applications }: DashboardProps) {
+export function Dashboard({ applications, verdict, onRequestVerdict }: DashboardProps) {
   const {
     totalGraves,
     rejected,
     ghosted,
     readyToResurrect,
+    risen,
     byStage,
     topFatalWounds,
     upcomingResurrections,
@@ -36,6 +46,7 @@ export function Dashboard({ applications }: DashboardProps) {
     { label: "Rejected", value: rejected, className: "text-grave-reject", icon: "✗" },
     { label: "Ghosted", value: ghosted, className: "text-grave-ghost", icon: "👻" },
     { label: "Ready to Rise", value: readyToResurrect, className: "text-grave-glow", icon: "☽" },
+    { label: "Risen", value: risen, className: "text-grave-lift", icon: "🧟" },
   ];
 
   return (
@@ -52,7 +63,7 @@ export function Dashboard({ applications }: DashboardProps) {
       </h2>
 
       {/* Summary row */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3">
         {summary.map((item) => (
           <div
             key={item.label}
@@ -70,6 +81,12 @@ export function Dashboard({ applications }: DashboardProps) {
           </div>
         ))}
       </div>
+
+      <VerdictPanel
+        examined={buildVerdictCases(applications).length}
+        verdict={verdict}
+        onRequestVerdict={onRequestVerdict}
+      />
 
       {/* Deaths by stage */}
       <div>
@@ -157,5 +174,124 @@ export function Dashboard({ applications }: DashboardProps) {
         </div>
       )}
     </div>
+  );
+}
+
+/**
+ * The coroner's verdict: one reading across every autopsy, naming what keeps
+ * killing the applications. Asked for on demand, because it calls the AI.
+ */
+function VerdictPanel({
+  examined,
+  verdict,
+  onRequestVerdict,
+}: {
+  examined: number;
+  verdict?: SavedVerdict;
+  onRequestVerdict: () => Promise<void>;
+}) {
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const enough = examined >= MIN_VERDICT_CASES;
+  const stale = verdict !== undefined && verdict.basedOn !== examined;
+
+  async function ask() {
+    setLoading(true);
+    setError("");
+    try {
+      await onRequestVerdict();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "The coroner's quill ran dry. Try again.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  const askButton = (label: string) => (
+    <button
+      type="button"
+      onClick={ask}
+      disabled={loading}
+      className="px-4 py-2 text-sm font-spooky tracking-wide rounded transition-all hover:scale-105 focus-visible:ring-2 focus-visible:ring-grave-glow disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100 text-grave-lift"
+      style={{ background: "rgba(124,92,191,0.2)", border: "1px solid rgba(124,92,191,0.5)" }}
+    >
+      {loading ? "⏳ The coroner weighs the evidence…" : label}
+    </button>
+  );
+
+  return (
+    <section aria-label="The coroner's verdict">
+      <h3 className="text-xs font-spooky tracking-widest uppercase mb-3 text-grave-gold">
+        The Coroner&apos;s Verdict
+      </h3>
+
+      {!enough && !verdict && (
+        <p className="text-xs italic text-grave-muted">
+          The coroner needs at least {MIN_VERDICT_CASES} autopsies before he can see a pattern.
+          {examined === 1 ? " One is on file." : " None are on file yet."}
+        </p>
+      )}
+
+      {enough && !verdict && (
+        <div className="text-center py-2">
+          <p className="text-xs mb-3 text-grave-muted">
+            {examined} autopsies are on file. The coroner can read them together and name what keeps
+            killing your applications.
+          </p>
+          {askButton("⚖ Ask for the verdict")}
+        </div>
+      )}
+
+      {verdict && (
+        <div className="coroner-paper rounded-lg p-5 font-mono text-sm leading-relaxed" style={{ color: "#1a1008" }}>
+          <div className="text-xs tracking-widest uppercase opacity-70 text-center">
+            Verdict of the coroner — {verdict.basedOn} cases
+          </div>
+          <p className="mt-2 text-base font-bold text-center" style={{ color: "#3a2008" }}>
+            {verdict.pattern}
+          </p>
+          <p className="mt-3">{verdict.verdict}</p>
+          <ol className="mt-3 space-y-2 list-none">
+            {verdict.advice.map((step, i) => (
+              <li key={i} className="flex gap-2">
+                <span
+                  className="font-bold w-5 h-5 flex items-center justify-center rounded-full text-xs flex-shrink-0"
+                  style={{ background: "rgba(45,90,61,0.2)", border: "1px solid rgba(45,90,61,0.4)", color: "#2d5a3d" }}
+                >
+                  {i + 1}
+                </span>
+                <span>{step}</span>
+              </li>
+            ))}
+          </ol>
+          <div className="mt-4 text-right text-xs opacity-70 italic">
+            — Dr. C. Grimsby, {formatLocalDate(getLocalDateString(new Date(verdict.at)))}
+          </div>
+        </div>
+      )}
+
+      {verdict && enough && (
+        <div className="mt-3 flex flex-wrap items-center justify-center gap-3">
+          {stale && (
+            <span className="text-xs text-grave-gold">
+              {examined} autopsies are on file now, not {verdict.basedOn}.
+            </span>
+          )}
+          {askButton(stale ? "⚖ Reconsider the verdict" : "⚖ Ask again")}
+        </div>
+      )}
+
+      {loading && <Flatline />}
+
+      {error && (
+        <p
+          className="mt-3 p-3 rounded text-sm text-grave-rise"
+          style={{ background: "rgba(139,26,26,0.15)", border: "1px solid rgba(139,26,26,0.4)" }}
+          role="alert"
+        >
+          {error}
+        </p>
+      )}
+    </section>
   );
 }

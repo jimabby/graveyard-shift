@@ -4,7 +4,6 @@ import { useState, useEffect, useRef } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db, getSettings, updateSettings } from "@/lib/db";
 import {
-  computeResurrectionDate,
   daysSince,
   isGhost,
   DEFAULT_SETTINGS,
@@ -14,6 +13,7 @@ import {
   buildBuryGhostPatch,
   buildMarkAlivePatch,
   buildResurrectedApplication,
+  buildVerdictCases,
 } from "@/lib/types";
 import type {
   Application,
@@ -21,7 +21,7 @@ import type {
   NewApplicationFields,
   ParsedRejection,
 } from "@/lib/types";
-import { validateParsedRejection } from "@/lib/autopsy";
+import { validateParsedRejection, validateVerdict } from "@/lib/autopsy";
 import { playHeartbeat, playResurrection, setSoundEnabled } from "@/lib/sound";
 import { requestPersistentStorage } from "@/lib/backup";
 
@@ -56,6 +56,14 @@ type ModalState =
 
 /** Google sign-in client for "Check Gmail"; the button is hidden when it isn't set */
 const GOOGLE_CLIENT_ID = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID ?? "";
+
+/** Whether the open dialog is still the autopsy of this application */
+function isAutopsyOf(
+  state: ModalState,
+  id: number | undefined
+): state is Extract<ModalState, { type: "autopsy" }> {
+  return id != null && state.type === "autopsy" && state.app.id === id;
+}
 
 export default function Home() {
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
@@ -131,21 +139,9 @@ export default function Home() {
 
   async function handleSaveApplication(patch: Partial<Application>) {
     if (modal.type === "edit" && modal.app.id != null) {
-      // If cooldownMonths changed and the app has a dateOfDeath, recalculate resurrectionDate
-      const editPatch = { ...patch };
-      if (
-        editPatch.cooldownMonths !== undefined &&
-        editPatch.cooldownMonths !== modal.app.cooldownMonths
-      ) {
-        const dod = editPatch.dateOfDeath ?? modal.app.dateOfDeath;
-        if (dod) {
-          editPatch.resurrectionDate = computeResurrectionDate(
-            dod,
-            editPatch.cooldownMonths
-          );
-        }
-      }
-      await db.applications.update(modal.app.id, editPatch);
+      // The form already works out a grave's resurrection date from its date of
+      // death and cooldown, and clears the death fields of a revived application
+      await db.applications.update(modal.app.id, patch);
     } else {
       // Build the new record via buildNewApplication to centralise death-field logic.
       // A pasted-email form arrives here prefilled; nothing else differs.
@@ -193,16 +189,19 @@ export default function Home() {
         data.error ??
         "The coroner took too long and left the morgue. Try again in a moment.";
       setModal((prev) =>
-        prev.type === "autopsy" ? { ...prev, error: errMsg } : prev
+        isAutopsyOf(prev, app.id) ? { ...prev, error: errMsg } : prev
       );
       throw new Error(errMsg);
     }
 
     await db.applications.update(app.id, { autopsy: data });
 
-    // Refresh modal with updated app
+    // Show the report, but only if its dialog is still open: the user may have
+    // closed it, or opened another, while the coroner was working
     const updated = await db.applications.get(app.id);
-    if (updated) setModal({ type: "autopsy", app: updated });
+    if (updated) {
+      setModal((prev) => (isAutopsyOf(prev, app.id) ? { type: "autopsy", app: updated } : prev));
+    }
   }
 
   // ── Rejection email intake ─────────────────────────────────────────────────
@@ -277,8 +276,13 @@ export default function Home() {
 
     await db.applications.update(app.id, { ghostFollowUpDraft: data.draft });
 
+    // Only into the ghost's dialog, if it is still open
     const updated = await db.applications.get(app.id);
-    if (updated) setModal({ type: "ghost", app: updated });
+    if (updated) {
+      setModal((prev) =>
+        prev.type === "ghost" && prev.app.id === app.id ? { type: "ghost", app: updated } : prev
+      );
+    }
   }
 
   async function handleMarkAlive(app: Application) {
@@ -298,10 +302,49 @@ export default function Home() {
 
   async function handleResurrect(grave: Application, checklist: boolean[]) {
     if (grave.id == null) return;
-    const newApp = buildResurrectedApplication(grave, checklist);
-    await db.applications.add(newApp as Application);
-    playResurrection();
+    // Each grave rises once: a second click, or a second tab, adds nothing
+    const alreadyRisen = await db.applications.filter((a) => a.parentGraveId === grave.id).count();
+    if (alreadyRisen === 0) {
+      const newApp = buildResurrectedApplication(grave, checklist);
+      await db.applications.add(newApp as Application);
+      playResurrection();
+    }
     closeModal();
+  }
+
+  /** Saves a risen application's ticks on its prevention plan */
+  async function handleSavePlanChecklist(app: Application, checklist: boolean[]) {
+    if (app.id == null) return;
+    await db.applications.update(app.id, { preventionPlanChecklist: checklist });
+  }
+
+  // ── The coroner's verdict across autopsies ────────────────────────────────
+
+  async function handleRequestVerdict(): Promise<void> {
+    const cases = buildVerdictCases(applications ?? []);
+    const res = await fetch("/api/verdict", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ cases, ...aiCredentials() }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || data.error) {
+      throw new Error(
+        data.error ?? "The coroner took too long and left the morgue. Try again in a moment."
+      );
+    }
+    if (!validateVerdict(data)) {
+      throw new Error("The coroner could not reach a verdict — the evidence would not settle. Try again.");
+    }
+    await handleUpdateSettings({
+      verdict: {
+        pattern: data.pattern,
+        verdict: data.verdict,
+        advice: data.advice,
+        basedOn: cases.length,
+        at: new Date().toISOString(),
+      },
+    });
   }
 
   // ── Routing helpers ────────────────────────────────────────────────────────
@@ -343,7 +386,11 @@ export default function Home() {
       <main id="main-content">
         {dashboardOpen ? (
           <div className="max-w-2xl mx-auto px-4 py-8">
-            <Dashboard applications={applications ?? []} />
+            <Dashboard
+              applications={applications ?? []}
+              verdict={settings.verdict}
+              onRequestVerdict={handleRequestVerdict}
+            />
           </div>
         ) : (
           <GraveyardScene
@@ -388,8 +435,11 @@ export default function Home() {
           onParse={handleParseRejection}
           onMarkRejected={handleMarkRejected}
           onCreateNew={(initialValues, _pastedEmail, confidence) =>
-            // The email is already in initialValues.rejectionEmail
-            setModal({ type: "new", initialValues, confidence })
+            // The email is already in initialValues.rejectionEmail. Only if the
+            // intake dialog is still open: it may have been closed mid-examination.
+            setModal((prev) =>
+              prev.type === "intake" ? { type: "new", initialValues, confidence } : prev
+            )
           }
           initialEmail={modal.initialEmail}
         />
@@ -427,6 +477,8 @@ export default function Home() {
 
       {modal.type === "autopsy" && (
         <AutopsyModal
+          // A fresh dialog per application, so its local state never carries over
+          key={modal.app.id}
           application={modal.app}
           onClose={closeModal}
           onRequestAutopsy={() => handleRequestAutopsy(modal.app)}
@@ -435,6 +487,14 @@ export default function Home() {
           autopsyError={modal.error}
           onMarkRejected={handleMarkRejected}
           onDelete={() => handleDelete(modal.app)}
+          risenAs={applications?.find((a) => a.parentGraveId != null && a.parentGraveId === modal.app.id)}
+          parentGrave={
+            modal.app.parentGraveId != null
+              ? applications?.find((a) => a.id === modal.app.parentGraveId)
+              : undefined
+          }
+          onOpenApplication={(app) => setModal({ type: "autopsy", app })}
+          onSavePlanChecklist={(checklist) => handleSavePlanChecklist(modal.app, checklist)}
         />
       )}
 

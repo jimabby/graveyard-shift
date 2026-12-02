@@ -142,14 +142,17 @@ export const SAMPLE_APPLICATIONS: Omit<Application, "id">[] = [
   {
     company: "Spectre Systems",
     role: "Engineering Manager",
-    dateApplied: monthsAgo(7),
+    dateApplied: daysAgo(220),
     stage: "Final round",
     status: "Rejected",
     notes:
       "Five rounds including a presentation to the VP of Engineering. Final feedback: 'culture fit concerns' — which likely means the presentation felt too academic.",
     rejectionEmail:
       "We want to sincerely thank you for the significant time and effort you put into our interview process. This was a genuinely difficult decision. While the team was impressed by your technical depth, we ultimately decided on a candidate whose leadership style more closely aligned with our current team dynamics.",
-    dateOfDeath: monthsAgo(6),
+    // 190 days, not "6 months ago": six months is never more than 184 days, so
+    // this grave is ready to rise on every date (monthsAgo(6) on 31 December
+    // lands on "31 June", which rolls to 1 July and misses by a day)
+    dateOfDeath: daysAgo(190),
     stageOfDeath: "Final round",
     autopsy: sampleAutopsy(
       "Candidate perished at the final threshold, undone by a presentation that educated when it should have inspired.",
@@ -171,8 +174,8 @@ export const SAMPLE_APPLICATIONS: Omit<Application, "id">[] = [
       "So close to the gates — lost to the story untold."
     ),
     cooldownMonths: 6,
-    resurrectionDate: computeResurrectionDate(monthsAgo(6), 6),
-    lastUpdated: monthsAgo(6),
+    resurrectionDate: computeResurrectionDate(daysAgo(190), 6),
+    lastUpdated: daysAgo(190),
   },
 
   // ── Ghosted (Active, old) ─────────────────────────────────────────

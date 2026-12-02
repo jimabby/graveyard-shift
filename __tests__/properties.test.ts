@@ -839,7 +839,7 @@ describe("importData — checks every record", () => {
   });
 });
 
-// â”€â”€â”€ rejection-email-intake spec, Requirement 10 â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ─── rejection-email-intake spec, Requirement 10 ─────────────────────────────
 
 import { validateParsedRejection } from "@/lib/autopsy";
 import {
@@ -997,7 +997,7 @@ describe("parseModelJson", () => {
   });
 });
 
-// â”€â”€â”€ bring-your-own-key spec, Requirement 10 â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ─── bring-your-own-key spec, Requirement 10 ─────────────────────────────────
 
 import {
   resolveApiKey,
@@ -1136,7 +1136,7 @@ describe("pickGeminiModel", () => {
   });
 });
 
-// â”€â”€â”€ Server fallback: any OpenAI-compatible service â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ─── Server fallback: any OpenAI-compatible service ──────────────────────────
 
 import { resolveAiTarget, jsonInsteadOfTool, DEFAULT_MODEL } from "@/lib/aiProvider";
 
@@ -1218,7 +1218,7 @@ describe("custom service requests", () => {
   });
 });
 
-describe("parseModelJson â€” replies from reasoning models", () => {
+describe("parseModelJson — replies from reasoning models", () => {
   it("ignores <think> blocks and words around the JSON object", () => {
     fc.assert(
       fc.property(
@@ -1233,7 +1233,7 @@ describe("parseModelJson â€” replies from reasoning models", () => {
   });
 });
 
-// â”€â”€â”€ Omens: the atmosphere follows the data (spooky-ui.md) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ─── Omens: the atmosphere follows the data (spooky-ui.md) ───────────────────
 
 import { computeOmens, graveWeathering, graveTilt, ghostPresence } from "@/lib/types";
 import {
@@ -1370,7 +1370,7 @@ describe("sound", () => {
   });
 });
 
-// â”€â”€â”€ Gmail: reading rejection emails â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ─── Gmail: reading rejection emails ─────────────────────────────────────────
 
 import {
   buildGmailQuery,
@@ -1444,7 +1444,7 @@ describe("Gmail helpers", () => {
   });
 });
 
-// â”€â”€â”€ Backups: the data lives only in this browser â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ─── Backups: the data lives only in this browser ────────────────────────────
 
 import { unbackedCount, BACKUP_NUDGE_AT } from "@/lib/types";
 import { requestPersistentStorage } from "@/lib/backup";
@@ -1478,7 +1478,7 @@ describe("requestPersistentStorage", () => {
   });
 });
 
-describe("computeOmens â€” eyes and ravens", () => {
+describe("computeOmens — eyes and ravens", () => {
   const today = "2026-12-02";
   const now = parseLocalDate(today).getTime() + 12 * 3600 * 1000;
   const base = {
@@ -1511,5 +1511,317 @@ describe("computeOmens â€” eyes and ravens", () => {
         }
       )
     );
+  });
+});
+
+// ─── Risen graves: each grave rises once ─────────────────────────────────────
+
+import { vi } from "vitest";
+import {
+  risenGraveIds,
+  canResurrect,
+  planProgress,
+  deathDateProblem,
+  parseGhostThreshold,
+  buildVerdictCases,
+  sanitiseVerdictCases,
+  MAX_VERDICT_CASES,
+  MAX_FINDING_TEXT,
+} from "@/lib/types";
+import { validateVerdict } from "@/lib/autopsy";
+import { createRateLimiter, clientAddress } from "@/lib/rateLimit";
+import { wrapText, tombstoneFileName } from "@/lib/shareCard";
+import { stripThinking } from "@/lib/types";
+
+describe("risen graves", () => {
+  const base = {
+    company: "Acme", role: "Engineer", dateApplied: "2025-01-01", stage: "Applied" as const,
+    notes: "", rejectionEmail: "", cooldownMonths: 6, lastUpdated: "2025-01-01T00:00:00.000Z",
+  };
+  const report = {
+    causeOfDeath: "c", fatalWound: "w", contributingFactors: ["f"], lessons: ["l"],
+    preventionPlan: ["one", "two", "three"], epitaph: "e",
+  };
+
+  it("a grave can resurrect iff it is ready and no application has risen from it", () => {
+    fc.assert(
+      fc.property(
+        fc.array(fc.record({ ready: fc.boolean(), risen: fc.boolean() }), { maxLength: 12 }),
+        (shape) => {
+          const graves = shape.map((g, i) => ({
+            ...base, id: i + 1, status: "Rejected" as const, dateOfDeath: "2025-01-01",
+            resurrectionDate: g.ready ? "2025-07-01" : "2999-01-01",
+          }));
+          const children = shape.flatMap((g, i) =>
+            g.risen ? [{ ...base, id: 1000 + i, status: "Active" as const, parentGraveId: i + 1 }] : []
+          );
+          const apps = [...graves, ...children] as Application[];
+          const risen = risenGraveIds(apps);
+          graves.forEach((grave, i) => {
+            expect(canResurrect(grave as Application, risen)).toBe(shape[i].ready && !shape[i].risen);
+          });
+          const stats = computeDashboardStats(apps);
+          expect(stats.readyToResurrect).toBe(shape.filter((g) => g.ready && !g.risen).length);
+          expect(stats.risen).toBe(shape.filter((g) => g.risen).length);
+        }
+      )
+    );
+  });
+
+  it("resurrecting carries the prevention plan, and the grave can't rise twice", () => {
+    const grave = {
+      ...base, id: 7, status: "Rejected" as const, dateOfDeath: "2025-01-01",
+      resurrectionDate: "2025-07-01", autopsy: report,
+    } as Application;
+    expect(canResurrect(grave, risenGraveIds([grave]))).toBe(true);
+    const child = { ...buildResurrectedApplication(grave, [false, false, false]), id: 8 } as Application;
+    expect(child.preventionPlan).toEqual(report.preventionPlan);
+    expect(child.preventionPlan).not.toBe(report.preventionPlan); // a copy, not shared
+    expect(canResurrect(grave, risenGraveIds([grave, child]))).toBe(false);
+  });
+
+  it("a resurrected application starts again from Applied, wherever its grave died", () => {
+    fc.assert(
+      fc.property(stageArb, (stage) => {
+        const grave = { ...base, id: 3, stage, stageOfDeath: stage, status: "Rejected" as const } as Application;
+        expect(buildResurrectedApplication(grave, []).stage).toBe("Applied");
+      })
+    );
+  });
+
+  it("plan progress counts ticks, never more than the plan has steps", () => {
+    fc.assert(
+      fc.property(
+        fc.option(fc.array(fc.string(), { minLength: 1, maxLength: 5 }), { nil: undefined }),
+        fc.array(fc.boolean(), { maxLength: 8 }),
+        (plan, ticks) => {
+          const app = { ...base, status: "Active", preventionPlan: plan, preventionPlanChecklist: ticks } as Application;
+          // The plan's own length wins; an older record without one counts its ticks
+          const total = plan?.length ?? ticks.length;
+          const expected = total === 0 ? null : { total, done: ticks.slice(0, total).filter(Boolean).length };
+          expect(planProgress(app)).toEqual(expected);
+        }
+      )
+    );
+  });
+
+  it("imports keep a risen application's plan", () => {
+    const [imported] = importData({
+      applications: [{ ...base, status: "Active", parentGraveId: 3, preventionPlan: ["a", "b", "c"], preventionPlanChecklist: [true, false, false] }],
+    });
+    expect(imported.preventionPlan).toEqual(["a", "b", "c"]);
+    const [broken] = importData({ applications: [{ ...base, status: "Active", preventionPlan: [1, 2] }] });
+    expect(broken).not.toHaveProperty("preventionPlan");
+  });
+});
+
+describe("the demo graves on every day of judging", () => {
+  it("Cryptex and Spectre are ready to rise from 1 December to 31 January", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      for (let day = 0; day < 62; day++) {
+        vi.setSystemTime(new Date(2026, 11, 1 + day, 12));
+        vi.resetModules();
+        const { SAMPLE_APPLICATIONS } = await import("@/lib/sampleData");
+        const { isReadyToResurrect: ready } = await import("@/lib/types");
+        for (const company of ["Cryptex Ventures", "Spectre Systems"]) {
+          const grave = SAMPLE_APPLICATIONS.find((a) => a.company === company) as Application;
+          expect(ready(grave), `${company} on day ${day}`).toBe(true);
+        }
+      }
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+// ─── Form checks ─────────────────────────────────────────────────────────────
+
+describe("deathDateProblem", () => {
+  it("accepts a death iff it falls between the application and today", () => {
+    fc.assert(
+      fc.property(isoDateArb, isoDateArb, isoDateArb, (applied, died, today) => {
+        const ok = died >= applied && died <= today;
+        expect(deathDateProblem(applied, died, today) === null).toBe(ok);
+      })
+    );
+  });
+});
+
+describe("parseGhostThreshold", () => {
+  it("accepts every whole number of days from 1 to 365", () => {
+    fc.assert(
+      fc.property(fc.integer({ min: 1, max: 365 }), (n) => {
+        expect(parseGhostThreshold(String(n))).toBe(n);
+      })
+    );
+  });
+
+  it("rejects an empty box, zero, too many days, signs, decimals and words", () => {
+    for (const text of ["", " ", "0", "00", "366", "1000", "-3", "+5", "2.5", "1e2", "abc"]) {
+      expect(parseGhostThreshold(text), JSON.stringify(text)).toBeNull();
+    }
+  });
+});
+
+// ─── The coroner's verdict ───────────────────────────────────────────────────
+
+describe("verdict cases", () => {
+  const report = (n: number) => ({
+    causeOfDeath: `cause ${n}`, fatalWound: `wound ${n}`, contributingFactors: ["f"], lessons: ["l"],
+    preventionPlan: ["a", "b", "c"], epitaph: "e",
+  });
+
+  it("sends only examined graves, newest death first, at most MAX_VERDICT_CASES", () => {
+    fc.assert(
+      fc.property(
+        fc.array(fc.record({ status: statusArb, examined: fc.boolean(), died: isoDateArb }), { maxLength: 40 }),
+        (rows) => {
+          const apps = rows.map((r, i) => ({
+            company: `C${i}`, role: "R", dateApplied: "2020-01-01", stage: "Applied", status: r.status,
+            notes: "", rejectionEmail: "", cooldownMonths: 6, lastUpdated: "2020-01-01T00:00:00Z",
+            dateOfDeath: r.died, ...(r.examined ? { autopsy: report(i) } : {}),
+          })) as Application[];
+          const cases = buildVerdictCases(apps);
+          const eligible = apps.filter((a) => isGrave(a.status) && a.autopsy);
+          expect(cases.length).toBe(Math.min(eligible.length, MAX_VERDICT_CASES));
+          for (const c of cases) {
+            expect(eligible.some((a) => a.company === c.company)).toBe(true);
+          }
+          const deaths = cases.map((c) => apps.find((a) => a.company === c.company)!.dateOfDeath!);
+          expect([...deaths].sort().reverse()).toEqual(deaths);
+        }
+      )
+    );
+  });
+
+  it("the server's copy is capped and never throws, whatever is sent", () => {
+    fc.assert(
+      fc.property(fc.anything(), (raw) => {
+        expect(sanitiseVerdictCases(raw).length).toBeLessThanOrEqual(MAX_VERDICT_CASES);
+      })
+    );
+    fc.assert(
+      fc.property(
+        fc.array(
+          fc.record({
+            company: fc.string({ maxLength: 400 }), role: fc.string({ maxLength: 400 }), stage: fc.string(),
+            causeOfDeath: fc.string({ maxLength: 900 }), fatalWound: fc.string({ maxLength: 900 }),
+            contributingFactors: fc.array(fc.string({ maxLength: 900 }), { maxLength: 6 }),
+          }),
+          { maxLength: 30 }
+        ),
+        (raw) => {
+          for (const c of sanitiseVerdictCases(raw)) {
+            expect(c.company.length).toBeLessThanOrEqual(MAX_SHORT_TEXT);
+            expect(c.role.length).toBeLessThanOrEqual(MAX_SHORT_TEXT);
+            expect(c.causeOfDeath.length).toBeLessThanOrEqual(MAX_FINDING_TEXT);
+            expect(c.fatalWound.length).toBeLessThanOrEqual(MAX_FINDING_TEXT);
+            expect(c.contributingFactors.length).toBeLessThanOrEqual(3);
+            for (const f of c.contributingFactors) expect(f.length).toBeLessThanOrEqual(MAX_FINDING_TEXT);
+            expect(c.causeOfDeath.length + c.fatalWound.length).toBeGreaterThan(0);
+          }
+        }
+      )
+    );
+  });
+
+  it("validateVerdict accepts exactly a pattern, a verdict and three steps of advice", () => {
+    const good = { pattern: "Salary talks too late", verdict: "Three of four died of it.", advice: ["a", "b", "c"] };
+    expect(validateVerdict(good)).toBe(true);
+    expect(validateVerdict({ ...good, advice: ["a", "b"] })).toBe(false);
+    expect(validateVerdict({ ...good, advice: ["a", "b", ""] })).toBe(false);
+    expect(validateVerdict({ ...good, pattern: "" })).toBe(false);
+    expect(validateVerdict({ ...good, verdict: 3 })).toBe(false);
+    fc.assert(fc.property(fc.anything(), (v) => { validateVerdict(v); }));
+  });
+});
+
+// ─── The limit on the shared server key ──────────────────────────────────────
+
+describe("createRateLimiter", () => {
+  it("never allows more than the limit within one window, then allows again", () => {
+    fc.assert(
+      fc.property(
+        fc.integer({ min: 1, max: 10 }),
+        fc.array(fc.integer({ min: 0, max: 999 }), { maxLength: 40 }),
+        (limit, offsets) => {
+          const allow = createRateLimiter({ limit, windowMs: 1000 });
+          const times = [...offsets].sort((a, b) => a - b);
+          const allowed = times.filter((t) => allow("1.2.3.4", 10_000 + t)).length;
+          expect(allowed).toBe(Math.min(limit, times.length));
+          expect(allow("1.2.3.4", 10_000 + 1000 + 999)).toBe(true); // the window has passed
+        }
+      )
+    );
+  });
+
+  it("counts each address on its own and forgets the stalest past maxKeys", () => {
+    const allow = createRateLimiter({ limit: 1, windowMs: 1000, maxKeys: 2 });
+    expect(allow("a", 0)).toBe(true);
+    expect(allow("b", 0)).toBe(true);
+    expect(allow("a", 1)).toBe(false);
+    expect(allow("c", 2)).toBe(true); // "b" is now the stalest and is forgotten
+    expect(allow("b", 3)).toBe(true);
+  });
+
+  it("reads the caller's address from the first forwarded hop", () => {
+    expect(clientAddress(new Headers({ "x-forwarded-for": "203.0.113.9, 10.0.0.1" }))).toBe("203.0.113.9");
+    expect(clientAddress(new Headers({ "x-real-ip": "198.51.100.4" }))).toBe("198.51.100.4");
+    expect(clientAddress(new Headers())).toBe("unknown");
+  });
+});
+
+// ─── The shareable tombstone ─────────────────────────────────────────────────
+
+describe("wrapText", () => {
+  const measure = (s: string) => s.length * 10;
+  const wordArb = fc.stringMatching(/^[a-zA-Z]{1,14}$/);
+
+  it("keeps every word in order, and each line fits unless it is one long word", () => {
+    fc.assert(
+      fc.property(fc.array(wordArb, { maxLength: 30 }), fc.integer({ min: 30, max: 400 }), (words, width) => {
+        const lines = wrapText(words.join(" "), width, measure);
+        expect(lines.join(" ")).toBe(words.join(" "));
+        for (const line of lines) {
+          expect(measure(line) <= width || !line.includes(" ")).toBe(true);
+        }
+      })
+    );
+  });
+
+  it("stops at maxLines and marks the cut with an ellipsis", () => {
+    fc.assert(
+      fc.property(fc.array(wordArb, { minLength: 1, maxLength: 30 }), fc.integer({ min: 1, max: 4 }), (words, maxLines) => {
+        const full = wrapText(words.join(" "), 120, measure);
+        const cut = wrapText(words.join(" "), 120, measure, maxLines);
+        expect(cut.length).toBe(Math.min(full.length, maxLines));
+        if (full.length > maxLines) expect(cut[cut.length - 1].endsWith("…")).toBe(true);
+        else expect(cut).toEqual(full);
+      })
+    );
+  });
+});
+
+describe("stripThinking", () => {
+  it("removes every thinking block and keeps the reply", () => {
+    fc.assert(
+      fc.property(fc.array(fc.stringMatching(/^[^<>]*$/), { maxLength: 4 }), fc.stringMatching(/^[^<>]*$/), (thoughts, reply) => {
+        const text = thoughts.map((t) => `<think>${t}</think>`).join("\n") + reply;
+        expect(stripThinking(text)).toBe(reply.trim());
+      })
+    );
+    expect(stripThinking("<THINK>plan</THINK>\nDear Ms. Vale,")).toBe("Dear Ms. Vale,");
+  });
+});
+
+describe("tombstoneFileName", () => {
+  it("is always a safe PNG file name", () => {
+    fc.assert(
+      fc.property(fc.string(), (company) => {
+        expect(tombstoneFileName(company)).toMatch(/^tombstone-[a-z0-9-]{1,40}\.png$/);
+      })
+    );
+    expect(tombstoneFileName("Phantom Analytics, Inc.")).toBe("tombstone-phantom-analytics-inc.png");
   });
 });

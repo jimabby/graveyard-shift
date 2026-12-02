@@ -9,6 +9,8 @@ import {
   formatLocalDate,
   getLocalDateString,
   isGhost,
+  planProgress,
+  risenGraveIds,
   unbackedCount,
 } from "@/lib/types";
 import type { Application, AppSettings } from "@/lib/types";
@@ -54,6 +56,9 @@ export function GraveyardScene({
     ) ?? [];
 
   const offers = applications?.filter((a) => a.status === "Offer") ?? [];
+
+  // Graves that have already risen as a new application stand open and empty
+  const risen = risenGraveIds(applications ?? []);
 
   const omens = computeOmens(applications ?? [], settings.ghostThresholdDays, today);
 
@@ -176,6 +181,7 @@ export function GraveyardScene({
                   key={app.id}
                   application={app}
                   today={today}
+                  risen={app.id != null && risen.has(app.id)}
                   onClick={() => onTombstoneClick(app)}
                 />
               ))}
@@ -372,6 +378,7 @@ function OmensKey() {
     ["Tombstone shape", "how far it got: stone = Applied, cross = recruiter screen, obelisk = technical interview, monument = final round"],
     ["Fresh earth and rising mist, cracks, moss", "how long ago it died: under two weeks, under six months, older"],
     ["A hand clawing out of the ground", "the cooldown is over and it is ready to resurrect"],
+    ["An open, empty grave", "it has risen: you applied again, and the living one carries its prevention plan"],
     ["A ghost's red eyes and flicker", "silent for twice your ghost threshold; it fades the longer it waits"],
     ["Lightning and a tolling bell", "an application has just died"],
   ];
@@ -400,18 +407,28 @@ function ActiveRow({
   onClick: () => void;
 }) {
   const isOffer = app.status === "Offer";
+  const risenFrom = app.parentGraveId != null;
+  const progress = risenFrom ? planProgress(app) : null;
+  const risenLabel = risenFrom
+    ? `. Risen from an earlier grave${progress ? `; prevention plan ${progress.done} of ${progress.total} done` : ""}`
+    : "";
   return (
     <button
       onClick={onClick}
       className="w-full text-left px-4 py-3 rounded transition-colors duration-150 group focus-visible:ring-2 focus-visible:ring-grave-glow"
       style={{
-        background: isOffer ? "rgba(200,168,75,0.08)" : "rgba(255,255,255,0.03)",
-        border: `1px solid ${isOffer ? "rgba(200,168,75,0.3)" : "rgba(255,255,255,0.06)"}`,
+        background: isOffer
+          ? "rgba(200,168,75,0.08)"
+          : risenFrom
+            ? "rgba(124,92,191,0.07)"
+            : "rgba(255,255,255,0.03)",
+        border: `1px solid ${isOffer ? "rgba(200,168,75,0.3)" : risenFrom ? "rgba(124,92,191,0.3)" : "rgba(255,255,255,0.06)"}`,
       }}
-      aria-label={`${app.company} — ${app.role}. Status: ${app.status}`}
+      aria-label={`${app.company} — ${app.role}. Status: ${app.status}${risenLabel}`}
     >
-      <div className="flex items-center justify-between gap-2">
-        <div>
+      {/* On a narrow screen the status side wraps below, instead of squeezing the name */}
+      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
+        <div className="min-w-0">
           <span
             className={`font-spooky text-sm ${isOffer ? "text-grave-gold" : "text-grave-fog"}`}
           >
@@ -420,6 +437,11 @@ function ActiveRow({
           <span className="ml-2 text-xs italic text-grave-muted">{app.role}</span>
         </div>
         <div className="flex items-center gap-2 flex-shrink-0">
+          {risenFrom && (
+            <span className="text-xs font-spooky text-grave-lift whitespace-nowrap">
+              ☽ Risen{progress ? ` · ${progress.done}/${progress.total}` : ""}
+            </span>
+          )}
           <span
             className={`text-xs px-2 py-0.5 rounded-full ${isOffer ? "text-grave-gold" : "text-grave-alive"}`}
             style={{

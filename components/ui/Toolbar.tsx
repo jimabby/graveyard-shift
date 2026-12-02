@@ -2,7 +2,7 @@
 
 import { useId, useState } from "react";
 import type { AiProvider, Application, AppSettings } from "@/lib/types";
-import { importData as parseImportFile, unbackedCount } from "@/lib/types";
+import { importData as parseImportFile, parseGhostThreshold, unbackedCount } from "@/lib/types";
 import { downloadBackup } from "@/lib/backup";
 import { SAMPLE_APPLICATIONS } from "@/lib/sampleData";
 import { db } from "@/lib/db";
@@ -161,22 +161,10 @@ export function Toolbar({
             pressed={settings.soundEnabled}
           />
 
-          {/* Ghost threshold */}
-          <label className="flex items-center gap-1.5 text-xs cursor-pointer text-grave-muted">
-            <span className="hidden md:inline">👻 Ghost after</span>
-            <input
-              type="number"
-              min={1}
-              max={365}
-              value={settings.ghostThresholdDays}
-              onChange={(e) =>
-                onUpdateSettings({ ghostThresholdDays: Number(e.target.value) })
-              }
-              className="w-12 px-1.5 py-1 text-xs rounded text-center bg-white/5 border border-white/10 focus:outline-none focus:ring-1 focus:ring-grave-glow text-grave-label"
-              aria-label="Days of silence before an application becomes a ghost"
-            />
-            <span className="hidden md:inline">days</span>
-          </label>
+          <GhostThreshold
+            days={settings.ghostThresholdDays}
+            onChange={(days) => onUpdateSettings({ ghostThresholdDays: days })}
+          />
         </div>
       </div>
 
@@ -184,6 +172,46 @@ export function Toolbar({
         <SettingsPanel id={panelId} settings={settings} onUpdateSettings={onUpdateSettings} />
       )}
     </div>
+  );
+}
+
+/**
+ * Days of silence before an application becomes a ghost. What is typed stays a
+ * draft until it is a whole number from 1 to 365, so clearing the box to type a
+ * new number never saves 0 (which would turn every application into a ghost).
+ */
+function GhostThreshold({ days, onChange }: { days: number; onChange: (days: number) => void }) {
+  const [draft, setDraft] = useState(String(days));
+  // Follow the saved value when it changes elsewhere (e.g. settings loading)
+  const [saved, setSaved] = useState(days);
+  if (days !== saved) {
+    setSaved(days);
+    setDraft(String(days));
+  }
+  const valid = parseGhostThreshold(draft) !== null;
+
+  return (
+    <label className="flex items-center gap-1.5 text-xs cursor-pointer text-grave-muted">
+      <span className="hidden md:inline">👻 Ghost after</span>
+      <input
+        type="number"
+        min={1}
+        max={365}
+        value={draft}
+        onChange={(e) => {
+          setDraft(e.target.value);
+          const next = parseGhostThreshold(e.target.value);
+          if (next !== null && next !== days) onChange(next);
+        }}
+        onBlur={() => setDraft(String(days))}
+        aria-invalid={!valid}
+        className={`w-12 px-1.5 py-1 text-xs rounded text-center bg-white/5 border focus:outline-none focus:ring-1 focus:ring-grave-glow text-grave-label ${
+          valid ? "border-white/10" : "border-grave-blood"
+        }`}
+        aria-label="Days of silence before an application becomes a ghost, from 1 to 365"
+      />
+      <span className="hidden md:inline">days</span>
+    </label>
   );
 }
 
