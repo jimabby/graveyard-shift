@@ -53,6 +53,7 @@ export interface Application {
   preventionPlanChecklist?: boolean[]; // tracks checklist state for resurrected apps
   lastUpdated: string;      // ISO datetime for ghost detection
   ghostFollowUpDraft?: string; // AI-generated follow-up email
+  demo?: boolean; // part of the demo graveyard: replaced by a new demo, removed by "Clear the demo", never counted for backups
 }
 
 // ─── App settings ─────────────────────────────────────────────────────────────
@@ -70,6 +71,7 @@ export interface AppSettings {
   lastBackupAt?: string; // ISO datetime of the last ⬇ Export
   lastBackupMaxId?: number; // highest application id covered by a backup (or by demo data)
   verdict?: SavedVerdict; // the coroner's last verdict on the pattern across autopsies
+  tourSeen?: boolean; // the coroner's tour has been shown (or ended) once
 }
 
 /** The coroner's reading of what keeps killing the applications (POST /api/verdict) */
@@ -322,6 +324,7 @@ function sanitiseImportedApplication(raw: unknown): Application | null {
     app.preventionPlanChecklist = r.preventionPlanChecklist;
   }
   if (typeof r.ghostFollowUpDraft === "string") app.ghostFollowUpDraft = r.ghostFollowUpDraft;
+  if (r.demo === true) app.demo = true;
 
   return app;
 }
@@ -330,7 +333,14 @@ function sanitiseImportedApplication(raw: unknown): Application | null {
  * Reads an export file's parsed JSON. Throws if it isn't `{ applications: [...] }`;
  * otherwise returns the valid records (ids removed) and skips the invalid ones.
  */
-export function importData(payload: unknown): Application[] {
+export interface ImportWithLinks {
+  applications: Application[];
+  /** sourceIds[i] is the id applications[i] had in the file, if it had one. */
+  sourceIds: (number | undefined)[];
+}
+
+/** Like `importData`, but also returns the id each kept record had in the file. */
+export function importDataWithLinks(payload: unknown): ImportWithLinks {
   if (
     payload === null ||
     typeof payload !== "object" ||
@@ -338,9 +348,41 @@ export function importData(payload: unknown): Application[] {
   ) {
     throw new Error("expected a Graveyard Shift export: { applications: [...] }");
   }
-  return ((payload as ExportPayload).applications as unknown[])
-    .map(sanitiseImportedApplication)
-    .filter((a): a is Application => a !== null);
+  const applications: Application[] = [];
+  const sourceIds: (number | undefined)[] = [];
+  for (const raw of (payload as ExportPayload).applications as unknown[]) {
+    const app = sanitiseImportedApplication(raw);
+    if (app) {
+      applications.push(app);
+      const id = raw !== null && typeof raw === "object" ? (raw as Record<string, unknown>).id : undefined;
+      sourceIds.push(typeof id === "number" ? id : undefined);
+    }
+  }
+  return { applications, sourceIds };
+}
+
+export function importData(payload: unknown): Application[] {
+  return importDataWithLinks(payload).applications;
+}
+
+/**
+ * New parentGraveId for each imported application that had one. Links to a
+ * record in the same file follow it to its new id; links to anything else are
+ * dropped (the application keeps its copied preventionPlan).
+ * If source ids repeat, the first record with that id wins.
+ */
+export function relinkParents(
+  applications: Application[],
+  sourceIds: (number | undefined)[],
+  newIds: number[]
+): { id: number; parentGraveId: number | undefined }[] {
+  const newIdOf = new Map<number, number>();
+  sourceIds.forEach((s, i) => {
+    if (s !== undefined && !newIdOf.has(s)) newIdOf.set(s, newIds[i]);
+  });
+  return applications.flatMap((a, i) =>
+    a.parentGraveId === undefined ? [] : [{ id: newIds[i], parentGraveId: newIdOf.get(a.parentGraveId) }]
+  );
 }
 
 // ─── Status-Action pure functions ────────────────────────────────────────────
@@ -445,6 +487,35 @@ export function buildMarkAlivePatch(_app: Application): Partial<Application> {
   };
 }
 
+/** The stages an application passes through, in order. Requirement 4.1 */
+export const STAGE_ORDER: ApplicationStage[] = ["Applied", "Recruiter screen", "Technical interview", "Final round"];
+
+/** The stage after `stage`, or null for "Final round". Requirement 4.1 */
+export function nextStage(stage: ApplicationStage): ApplicationStage | null {
+  const i = STAGE_ORDER.indexOf(stage);
+  return i >= 0 && i < STAGE_ORDER.length - 1 ? STAGE_ORDER[i + 1] : null;
+}
+
+/**
+ * Builds a patch that moves an Active application one stage forward.
+ * Resetting lastUpdated is deliberate: news from the company means it is no longer silent.
+ * Requirement 4.2
+ */
+export function buildAdvanceStagePatch(app: Application): Partial<Application> {
+  const next = nextStage(app.stage);
+  if (app.status !== "Active" || next === null) return {};
+  return { stage: next, lastUpdated: new Date().toISOString() };
+}
+
+/**
+ * Builds a patch that turns an Active application into an offer.
+ * Requirement 4.3
+ */
+export function buildOfferPatch(app: Application): Partial<Application> {
+  if (app.status !== "Active" || !isValidTransition(app.status, "Offer")) return {};
+  return { status: "Offer", lastUpdated: new Date().toISOString() };
+}
+
 /**
  * Builds a new Active application resurrected from a grave.
  * Requirement 4.5
@@ -469,6 +540,7 @@ export function buildResurrectedApplication(
   };
   // The plan travels with the new application, so it survives the grave's deletion
   if (grave.autopsy?.preventionPlan) risen.preventionPlan = [...grave.autopsy.preventionPlan];
+  if (grave.demo) risen.demo = true;
   return risen;
 }
 
@@ -702,7 +774,7 @@ export const BACKUP_NUDGE_AT = 3;
  */
 export function unbackedCount(applications: Application[], lastBackupMaxId: number | undefined): number {
   const covered = lastBackupMaxId ?? 0;
-  return applications.filter((a) => (a.id ?? 0) > covered).length;
+  return applications.filter((a) => !a.demo && (a.id ?? 0) > covered).length;
 }
 
 // ─── The coroner's verdict across autopsies (POST /api/verdict) ──────────────
@@ -912,4 +984,60 @@ export function computeYearInTheGrave(
     longestSilence,
     epitaph: deaths.find((a) => a.autopsy?.epitaph)?.autopsy?.epitaph ?? null,
   };
+}
+
+/** Years with something to wrap, newest first: an application sent, a death, or an offer */
+export function wrappedYears(applications: Application[]): number[] {
+  const years = new Set<number>();
+  for (const a of applications) {
+    years.add(Number(a.dateApplied.slice(0, 4)));
+    if (isGrave(a.status) && a.dateOfDeath) years.add(Number(a.dateOfDeath.slice(0, 4)));
+    if (a.status === "Offer") years.add(new Date(a.lastUpdated).getFullYear());
+  }
+  return [...years].filter((y) => Number.isInteger(y)).sort((a, b) => b - a);
+}
+
+export function defaultWrappedYear(applications: Application[], today: string): number {
+  const current = Number(today.slice(0, 4));
+  const january = today.slice(5, 7) === "01";
+  const years = wrappedYears(applications);
+  if (january && years.includes(current - 1)) return current - 1;
+  if (years.includes(current)) return current;
+  return years[0] ?? current;
+}
+
+// ─── Premonition ──────────────────────────────────────────────────────────────
+
+/** What the dead at a stage can tell a living application that has reached it */
+export interface Premonition {
+  stage: ApplicationStage;
+  deaths: number;     // graves that died at this stage
+  examined: number;   // of those, how many have an autopsy
+  warnings: string[]; // up to `max` prevention steps from those autopsies
+}
+
+/**
+ * The premonition for a living application, or null when it is not Active or
+ * no grave died at its stage. Warnings come from the most recent death first,
+ * skip duplicates (trimmed, case-insensitive) and steps already in the
+ * application's own plan. Calls no AI service.
+ */
+export function premonitionFor(app: Application, applications: Application[], max = 3): Premonition | null {
+  if (app.status !== "Active") return null;
+  const fallen = applications
+    .filter((g) => isGrave(g.status) && (g.stageOfDeath ?? g.stage) === app.stage)
+    .sort((a, b) => (b.dateOfDeath ?? "").localeCompare(a.dateOfDeath ?? ""));
+  if (fallen.length === 0) return null;
+
+  const norm = (s: string) => s.trim().toLowerCase();
+  const seen = new Set((app.preventionPlan ?? []).map(norm));
+  const warnings: string[] = [];
+  for (const g of fallen) {
+    for (const step of g.autopsy?.preventionPlan ?? []) {
+      if (warnings.length >= max) break;
+      const key = norm(step);
+      if (key && !seen.has(key)) { seen.add(key); warnings.push(step.trim()); }
+    }
+  }
+  return { stage: app.stage, deaths: fallen.length, examined: fallen.filter((g) => g.autopsy).length, warnings };
 }

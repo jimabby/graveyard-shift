@@ -2,9 +2,8 @@
 
 import { useId, useState } from "react";
 import type { AiProvider, Application, AppSettings } from "@/lib/types";
-import { importData as parseImportFile, parseGhostThreshold, unbackedCount } from "@/lib/types";
+import { importDataWithLinks, parseGhostThreshold, relinkParents, unbackedCount } from "@/lib/types";
 import { downloadBackup } from "@/lib/backup";
-import { SAMPLE_APPLICATIONS } from "@/lib/sampleData";
 import { db } from "@/lib/db";
 import { setSoundEnabled } from "@/lib/sound";
 
@@ -15,6 +14,7 @@ interface ToolbarProps {
   onPasteEmail: () => void;
   /** Absent when no Google client ID is configured: the button is hidden */
   onCheckGmail?: () => void;
+  onLoadDemo: () => void;
   onToggleDashboard: () => void;
   dashboardOpen: boolean;
 }
@@ -36,26 +36,12 @@ export function Toolbar({
   onAddNew,
   onPasteEmail,
   onCheckGmail,
+  onLoadDemo,
   onToggleDashboard,
   dashboardOpen,
 }: ToolbarProps) {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const panelId = useId();
-
-  async function loadSampleData() {
-    const existing = await db.applications.count();
-    if (existing > 0) {
-      const confirmed = window.confirm(
-        "Loading sample data will add 8 fictional applications to your existing data. Continue?"
-      );
-      if (!confirmed) return;
-    }
-    const lastId = await db.applications.bulkAdd(SAMPLE_APPLICATIONS as Application[]);
-    // Demo data can be loaded again at any time, so it never needs a backup reminder
-    if (existing === 0 && typeof lastId === "number") {
-      onUpdateSettings({ lastBackupMaxId: lastId });
-    }
-  }
 
   async function exportData() {
     const maxId = await downloadBackup();
@@ -72,14 +58,14 @@ export function Toolbar({
       try {
         const data = JSON.parse(await file.text());
         // Validates every record and strips ids so Dexie assigns new ones
-        const valid = parseImportFile(data);
-        const skipped = data.applications.length - valid.length;
-        if (valid.length === 0) {
+        const { applications, sourceIds } = importDataWithLinks(data);
+        const skipped = data.applications.length - applications.length;
+        if (applications.length === 0) {
           alert("No valid applications found in that file. Choose a file exported from Graveyard Shift.");
           return;
         }
         const confirmed = window.confirm(
-          `Import ${valid.length} application${valid.length === 1 ? "" : "s"}?` +
+          `Import ${applications.length} application${applications.length === 1 ? "" : "s"}?` +
             (skipped > 0 ? ` ${skipped} damaged record${skipped === 1 ? " was" : "s were"} skipped.` : "") +
             " They will be ADDED to your existing data."
         );
@@ -88,9 +74,16 @@ export function Toolbar({
         // unless other records were still waiting for a backup
         const before = await db.applications.toArray();
         const allBackedUp = unbackedCount(before, settings.lastBackupMaxId) === 0;
-        const lastId = await db.applications.bulkAdd(valid);
-        if (allBackedUp && typeof lastId === "number") {
-          onUpdateSettings({ lastBackupMaxId: lastId });
+        // One transaction: a failure leaves no half-linked records
+        const newIds = await db.transaction("rw", db.applications, async () => {
+          const ids = (await db.applications.bulkAdd(applications, { allKeys: true })) as number[];
+          for (const { id, parentGraveId } of relinkParents(applications, sourceIds, ids)) {
+            await db.applications.update(id, { parentGraveId });
+          }
+          return ids;
+        });
+        if (allBackedUp && newIds.length > 0) {
+          onUpdateSettings({ lastBackupMaxId: Math.max(...newIds) });
         }
         alert("Import complete!");
       } catch (err) {
@@ -133,9 +126,10 @@ export function Toolbar({
             onClick={onToggleDashboard}
             icon={dashboardOpen ? "🪦" : "📊"}
             label={dashboardOpen ? "Graveyard" : "Dashboard"}
+            tourAnchor="dashboard"
           />
 
-          <ToolbarButton onClick={loadSampleData} icon="🌱" label="Load Demo" />
+          <ToolbarButton onClick={onLoadDemo} icon="🌱" label="Load Demo" />
 
           <ToolbarButton onClick={exportData} icon="⬇" label="Export" />
           <ToolbarButton onClick={importData} icon="⬆" label="Import" />
@@ -378,6 +372,7 @@ function ToolbarButton({
   expanded,
   controls,
   pressed,
+  tourAnchor,
 }: {
   onClick: () => void;
   icon: string;
@@ -386,10 +381,12 @@ function ToolbarButton({
   expanded?: boolean;
   controls?: string;
   pressed?: boolean;
+  tourAnchor?: string;
 }) {
   return (
     <button
       onClick={onClick}
+      data-tour={tourAnchor}
       aria-label={label}
       title={label}
       aria-expanded={expanded}

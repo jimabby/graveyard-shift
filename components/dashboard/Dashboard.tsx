@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { Application, SavedVerdict } from "@/lib/types";
 import { drawYearCard, STAGE_PHRASE } from "@/lib/shareCard";
 import { canSpeak, speakLines, verdictScript } from "@/lib/speech";
@@ -10,10 +10,12 @@ import {
   buildVerdictCases,
   computeDashboardStats,
   computeYearInTheGrave,
+  defaultWrappedYear,
   formatLocalDate,
   getLocalDateString,
   isReadyToResurrect,
   MIN_VERDICT_CASES,
+  wrappedYears,
 } from "@/lib/types";
 import { Flatline } from "@/components/ui/Flatline";
 
@@ -112,11 +114,8 @@ export function Dashboard({ applications, verdict, onRequestVerdict }: Dashboard
                 }}
               >
                 <div
-                  className="h-full rounded-full transition-all duration-500"
-                  style={{
-                    width: `${(count / totalGraves) * 100}%`,
-                    background: "linear-gradient(to right, #7c5cbf, #9b6dff)",
-                  }}
+                  className="h-full rounded-full transition-all duration-500 bg-gradient-to-r from-grave-accent to-grave-glow"
+                  style={{ width: `${(count / totalGraves) * 100}%` }}
                   role="presentation"
                 />
               </div>
@@ -138,7 +137,7 @@ export function Dashboard({ applications, verdict, onRequestVerdict }: Dashboard
           <ul className="space-y-1.5">
             {topFatalWounds.map(({ wound, count }, i) => (
               <li key={i} className="flex items-start gap-2 text-xs text-grave-label">
-                <span style={{ color: "#6a2020", flexShrink: 0 }} aria-hidden="true">
+                <span className="flex-shrink-0 text-grave-blood" aria-hidden="true">
                   ⚔
                 </span>
                 <span className="flex-1 italic">{wound}</span>
@@ -224,8 +223,10 @@ function RemindersPanel({ applications }: { applications: Application[] }) {
  * The card is drawn in the browser only when asked for.
  */
 function YearPanel({ applications, verdictPattern }: { applications: Application[]; verdictPattern?: string }) {
-  const [year] = useState(() => new Date().getFullYear());
+  const [year, setYear] = useState(() => defaultWrappedYear(applications, getLocalDateString()));
   const [now] = useState(() => Date.now());
+  const yearSelectId = useId();
+  const years = wrappedYears(applications);
   const [card, setCard] = useState<{ url: string; png: Blob } | null>(null);
   const [making, setMaking] = useState(false);
   const [error, setError] = useState("");
@@ -270,7 +271,28 @@ function YearPanel({ applications, verdictPattern }: { applications: Application
           {plural(summary.deadliestStage.count, "death", "deaths")}.
         </p>
       )}
-      <div className="mt-3 flex flex-wrap gap-2">
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        {years.length > 1 && (
+          <div className="flex items-center gap-1.5 text-xs text-grave-muted">
+            <label htmlFor={yearSelectId}>Year</label>
+            <select
+              id={yearSelectId}
+              value={year}
+              onChange={(e) => {
+                setYear(Number(e.target.value));
+                setCard(null);
+                setError("");
+              }}
+              className="px-1.5 py-1 text-xs rounded bg-grave-bg border border-white/10 text-grave-label focus:outline-none focus-visible:ring-2 focus-visible:ring-grave-glow"
+            >
+              {years.map((y) => (
+                <option key={y} value={y}>
+                  {y}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
         <button
           type="button"
           onClick={make}

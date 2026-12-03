@@ -14,11 +14,13 @@ import {
   graveyardAt,
   isGhost,
   isGrave,
+  isReadyToResurrect,
   planProgress,
+  premonitionFor,
   risenGraveIds,
   unbackedCount,
 } from "@/lib/types";
-import type { Application, AppSettings } from "@/lib/types";
+import type { Application, AppSettings, Premonition } from "@/lib/types";
 import { playDawn, playDeathKnell, playGhostWail } from "@/lib/sound";
 import { downloadBackup } from "@/lib/backup";
 import { Tombstone, GhostFigure } from "./Tombstone";
@@ -30,6 +32,12 @@ interface GraveyardSceneProps {
   onGhostClick: (app: Application) => void;
   onAddNew: () => void;
   onPasteEmail: () => void;
+  /** Loads (or resets) the demo graveyard; used by the empty state and banner (task 9.2) */
+  onLoadDemo: () => void;
+  /** Removes the demo records; used by the demo banner (task 9.2) */
+  onClearDemo: () => void;
+  /** Starts the coroner's tour (task 11.5) */
+  onStartTour: () => void;
   /** Called after the reminder's export, with the highest id now backed up */
   onBackedUp: (maxId: number) => void;
   /** A dialog covers the scene: carving a new epitaph waits until it closes */
@@ -42,6 +50,9 @@ export function GraveyardScene({
   onGhostClick,
   onAddNew,
   onPasteEmail,
+  onLoadDemo,
+  onClearDemo,
+  onStartTour,
   onBackedUp,
   dialogOpen = false,
 }: GraveyardSceneProps) {
@@ -65,6 +76,12 @@ export function GraveyardScene({
 
   // Graves that have already risen as a new application stand open and empty
   const risen = risenGraveIds(shown);
+
+  // Tour anchors: the first grave ready to rise takes `ready`; `unexamined` goes to
+  // the first other grave with no autopsy
+  const readyId = graves.find((g) => isReadyToResurrect(g, viewToday) && !(g.id != null && risen.has(g.id)))?.id;
+  const unexaminedId = graves.find((g) => !g.autopsy && (readyId == null || g.id !== readyId))?.id;
+  const firstPremonitionId = [...activeClean, ...offers].find((a) => premonitionFor(a, shown))?.id;
 
   const omens = computeOmens(shown, threshold, viewToday, viewNow);
 
@@ -112,6 +129,7 @@ export function GraveyardScene({
         <div className="text-center pt-10 pb-4 px-4">
           <div className="relative inline-block">
             <h1
+              data-tour="title"
               className="text-[1.7rem] sm:text-4xl md:text-6xl font-spooky tracking-wide sm:tracking-widest whitespace-nowrap text-grave-moon transition-[text-shadow] duration-1000"
               style={{
                 textShadow:
@@ -164,9 +182,14 @@ export function GraveyardScene({
           />
         )}
 
+        {/* A demo graveyard is on show: say so, and offer to clear it */}
+        {applications && !pastDay && applications.some((a) => a.demo) && (
+          <DemoBanner onClearDemo={onClearDemo} onStartTour={onStartTour} />
+        )}
+
         {/* Empty state */}
         {(!applications || applications.length === 0) && (
-          <EmptyGraveyard onAddNew={onAddNew} onPasteEmail={onPasteEmail} />
+          <EmptyGraveyard onAddNew={onAddNew} onPasteEmail={onPasteEmail} onLoadDemo={onLoadDemo} />
         )}
         {pastDay && shown.length === 0 && (
           <p className="text-center text-sm italic py-16 text-grave-muted">
@@ -177,6 +200,7 @@ export function GraveyardScene({
         {/* Ghosts section */}
         {ghosts.length > 0 && (
           <section
+            data-tour="ghosts"
             className="px-4 py-6"
             aria-label="Wandering ghosts — applications gone silent"
           >
@@ -204,6 +228,7 @@ export function GraveyardScene({
         {/* Graveyard main scene */}
         {graves.length > 0 && (
           <section
+            data-tour="departed"
             className="flex-1 px-4 pb-8 mt-auto"
             aria-label="Tombstones"
           >
@@ -221,6 +246,9 @@ export function GraveyardScene({
                   today={viewToday}
                   risen={app.id != null && risen.has(app.id)}
                   carvePaused={dialogOpen}
+                  tourAnchor={
+                    app.id === readyId ? "ready" : app.id === unexaminedId ? "unexamined" : undefined
+                  }
                   onClick={() => onTombstoneClick(current(app))}
                 />
               ))}
@@ -239,6 +267,8 @@ export function GraveyardScene({
                 <ActiveRow
                   key={app.id}
                   app={app}
+                  premonition={premonitionFor(app, shown)}
+                  tourAnchor={app.id === firstPremonitionId ? "premonition" : undefined}
                   onClick={() => onTombstoneClick(current(app))}
                 />
               ))}
@@ -247,7 +277,7 @@ export function GraveyardScene({
         )}
 
         {/* What the haunting means */}
-        {applications && applications.length > 0 && <OmensKey />}
+        {applications && applications.length > 0 && <OmensKey onStartTour={onStartTour} />}
 
         {/* Ground / fence */}
         <div
@@ -311,6 +341,7 @@ function TimeWalk({
             setPastDay(first);
             setPlaying(true);
           }}
+          data-tour="timewalk"
           className={`${button} font-spooky tracking-wide text-grave-gold`}
           style={{ border: "1px solid rgba(200,168,75,0.4)" }}
           title="Replay your job hunt from the first application to tonight"
@@ -522,8 +553,39 @@ function BackupReminder({
   );
 }
 
+/** Shown while demo records exist: says the company names are fictional; clears the demo at once */
+function DemoBanner({ onClearDemo, onStartTour }: { onClearDemo: () => void; onStartTour: () => void }) {
+  return (
+    <div
+      role="status"
+      className="mx-auto mt-2 mb-5 max-w-2xl px-4 py-2 rounded flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-xs text-grave-gold"
+      style={{ border: "1px solid rgba(200,168,75,0.35)", background: "rgba(200,168,75,0.06)" }}
+    >
+      <span>🌱 You are walking a demo graveyard. Every company here is fictional.</span>
+      <span className="flex flex-wrap justify-center gap-2">
+        <button
+          type="button"
+          onClick={onStartTour}
+          className="px-3 py-1 rounded transition-colors hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-grave-glow text-grave-gold"
+          style={{ border: "1px solid rgba(200,168,75,0.5)" }}
+        >
+          ☽ Take the coroner&apos;s tour
+        </button>
+        <button
+          type="button"
+          onClick={onClearDemo}
+          className="px-3 py-1 rounded transition-colors hover:bg-white/5 focus-visible:ring-2 focus-visible:ring-grave-glow text-grave-gold"
+          style={{ border: "1px solid rgba(200,168,75,0.5)" }}
+        >
+          Clear the demo
+        </button>
+      </span>
+    </div>
+  );
+}
+
 /** A key to the omens, so every effect's meaning is spelled out (spooky-ui.md) */
-function OmensKey() {
+function OmensKey({ onStartTour }: { onStartTour: () => void }) {
   const omens: [string, string][] = [
     ["Moon", "pale, amber after a death in the last 30 days, blood red after three"],
     ["A bleeding title", "three or more deaths in the last 30 days, with the blood moon"],
@@ -538,8 +600,19 @@ function OmensKey() {
     ["A ghost's red eyes and flicker", "silent for twice your ghost threshold; it fades the longer it waits"],
     ["Lightning and a tolling bell", "an application has just died"],
     ["Dawn breaking, a sun rising", "an application has just become an offer"],
+    ["A crystal ball beside a living application", "it has reached a stage where earlier applications died; open it for the coroner's warnings"],
   ];
   return (
+    <>
+    <div className="mx-auto max-w-2xl px-4 pb-3 text-center">
+      <button
+        type="button"
+        onClick={onStartTour}
+        className="px-3 py-1 rounded font-spooky tracking-wide text-grave-label transition-colors hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-grave-glow"
+      >
+        ☽ Take the coroner&apos;s tour
+      </button>
+    </div>
     <details className="mx-auto max-w-2xl px-4 pb-6 text-sm text-grave-muted">
       <summary className="cursor-pointer text-center font-spooky tracking-wide text-grave-label rounded focus-visible:ring-2 focus-visible:ring-grave-glow">
         ☽ Reading the omens
@@ -553,14 +626,19 @@ function OmensKey() {
         ))}
       </dl>
     </details>
+    </>
   );
 }
 
 function ActiveRow({
   app,
+  premonition,
+  tourAnchor,
   onClick,
 }: {
   app: Application;
+  premonition?: Premonition | null;
+  tourAnchor?: string;
   onClick: () => void;
 }) {
   const isOffer = app.status === "Offer";
@@ -569,9 +647,13 @@ function ActiveRow({
   const risenLabel = risenFrom
     ? `. Risen from an earlier grave${progress ? `; prevention plan ${progress.done} of ${progress.total} done` : ""}`
     : "";
+  const premonitionLabel = premonition
+    ? `; a premonition: you have died at this stage ${premonition.deaths} ${premonition.deaths === 1 ? "time" : "times"} before`
+    : "";
   return (
     <button
       onClick={onClick}
+      data-tour={tourAnchor}
       className="w-full text-left px-4 py-3 rounded transition-colors duration-150 group focus-visible:ring-2 focus-visible:ring-grave-glow"
       style={{
         background: isOffer
@@ -581,7 +663,7 @@ function ActiveRow({
             : "rgba(255,255,255,0.03)",
         border: `1px solid ${isOffer ? "rgba(200,168,75,0.3)" : risenFrom ? "rgba(124,92,191,0.3)" : "rgba(255,255,255,0.06)"}`,
       }}
-      aria-label={`${app.company} — ${app.role}. Status: ${app.status}${risenLabel}`}
+      aria-label={`${app.company} — ${app.role}. Status: ${app.status}${risenLabel}${premonitionLabel}`}
     >
       {/* On a narrow screen the status side wraps below, instead of squeezing the name */}
       <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
@@ -598,6 +680,9 @@ function ActiveRow({
             <span className="text-xs font-spooky text-grave-lift whitespace-nowrap">
               ☽ Risen{progress ? ` · ${progress.done}/${progress.total}` : ""}
             </span>
+          )}
+          {premonition && (
+            <span aria-hidden="true" className="text-grave-ghost">🔮</span>
           )}
           <span
             className={`text-xs px-2 py-0.5 rounded-full ${isOffer ? "text-grave-gold" : "text-grave-alive"}`}
@@ -623,9 +708,11 @@ function ActiveRow({
 function EmptyGraveyard({
   onAddNew,
   onPasteEmail,
+  onLoadDemo,
 }: {
   onAddNew: () => void;
   onPasteEmail: () => void;
+  onLoadDemo: () => void;
 }) {
   return (
     <div className="flex-1 flex flex-col items-center justify-center text-center px-4 py-20">
@@ -641,13 +728,20 @@ function EmptyGraveyard({
       </p>
       <div className="flex flex-wrap justify-center gap-3">
         <button
-          onClick={onAddNew}
+          onClick={onLoadDemo}
           className="px-6 py-3 font-spooky tracking-wide rounded transition-all duration-200 hover:scale-105 focus-visible:scale-105 focus-visible:ring-2 focus-visible:ring-grave-glow text-grave-glow"
           style={{
             background: "rgba(124,92,191,0.2)",
             border: "1px solid rgba(124,92,191,0.5)",
             boxShadow: "0 0 20px rgba(124,92,191,0.2)",
           }}
+        >
+          🌱 Wander a demo graveyard
+        </button>
+        <button
+          onClick={onAddNew}
+          className="px-6 py-3 font-spooky tracking-wide rounded transition-all duration-200 hover:scale-105 focus-visible:scale-105 focus-visible:ring-2 focus-visible:ring-grave-glow text-grave-dim"
+          style={{ border: "1px solid rgba(255,255,255,0.1)" }}
         >
           + Add First Application
         </button>

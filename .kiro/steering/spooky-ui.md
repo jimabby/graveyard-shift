@@ -24,8 +24,9 @@ Computed by pure, tested functions in lib/types.ts (computeOmens, graveWeatherin
 - Earth and weathering = time since death: a fresh mound with mist rising behind the stone under 14 days; cracks after that; moss and a lean after 180 days.
 - A skeletal hand clawing out of the ground = ready to resurrect.
 - An open, empty grave (earth thrown up around a dark pit, labelled "☽ Risen") = it has risen: a new application was started from it. Each grave rises once, so the hand and glow are gone. The risen application shows "☽ Risen · done/total" among the living, for its prevention plan.
+- A crystal ball (🔮) beside a living application = it has reached a stage where earlier applications died; open it for the coroner's warnings. Computed from stored autopsies by `premonitionFor`; no AI call.
 - A ghost fades the longer it is silent; at twice the ghost threshold its eyes turn red and it glitches in and out.
-- Interface feedback, not omens: a grave shudders on hover or focus (it can be opened), and dialogs rise into view.
+- Interface feedback, not omens: a grave shudders on hover or focus (it can be opened), dialogs rise into view, and the coroner's tour dims the page and spotlights the part it is describing (components/ui/CoronerTour.tsx). The spotlight says nothing about the user's data, so it is not listed as an omen. It sits at z-40, above the toolbar and below dialogs, and under reduced motion it jumps between steps without transition.
 - Walking through time (⏳ under the stats): the whole scene shows the graveyard as it stood on a past day (`graveyardAt`), so every omen above replays. A sepia tint and a gold banner with the date say it is the past. Lightning and sounds follow only real changes, so the walk is silent. Clicking anything in the past opens the real, current record.
 - Lightning = a new grave just appeared. Never under prefers-reduced-motion, and never behind the centred title and stats.
 - Dawn breaking (warm light flooding up the sky, a sun rising behind the graves, then night again) = an application has just become an offer. Not when a batch brings new graves at the same time (the demo, an import). Never under reduced motion.

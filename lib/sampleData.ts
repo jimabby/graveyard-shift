@@ -237,3 +237,56 @@ export const SAMPLE_APPLICATIONS: Omit<Application, "id">[] = [
     lastUpdated: daysAgo(2),
   },
 ];
+
+// ── The risen pair: a grave that rose once, and the application it raised ──
+export const SAMPLE_RISEN_GRAVE: Omit<Application, "id"> = {
+  company: "Catacomb Cloudworks",
+  role: "Site Reliability Engineer",
+  dateApplied: daysAgo(280),
+  stage: "Technical interview",
+  status: "Rejected",
+  notes:
+    "Live debugging round on a broken service. Found the bug, ran out of time explaining the fix.",
+  rejectionEmail: "",
+  dateOfDeath: daysAgo(250),
+  stageOfDeath: "Technical interview",
+  autopsy: sampleAutopsy(
+    "The candidate found the fault in the failing service, then ran out of clock before the panel could hear how it was mended.",
+    "The fix was explained after the bug was found, not while it was being hunted, so the panel saw a result and none of the reasoning.",
+    [
+      "No running commentary during the live debugging, which left the panel guessing",
+      "The write-up of the fix was saved for the final minutes",
+    ],
+    [
+      "A correct fix that nobody can follow earns less credit than it deserves",
+      "Narrating a hunt as it happens is a skill, and skills can be rehearsed",
+    ],
+    [
+      "Run three timed mock debugging sessions on a broken service, 45 minutes each",
+      "Practise saying each hypothesis aloud before testing it, then record one session and listen back",
+      "Reserve the last five minutes of every session for a two-sentence summary of cause and fix",
+    ],
+    "Found the bug. Lost the clock. The panel never knew."
+  ),
+  cooldownMonths: 6,
+  resurrectionDate: computeResurrectionDate(daysAgo(250), 6),
+  lastUpdated: daysAgo(250),
+};
+
+export function sampleRisenChild(graveId: number): Omit<Application, "id"> {
+  const plan = [...SAMPLE_RISEN_GRAVE.autopsy!.preventionPlan];
+  return {
+    company: SAMPLE_RISEN_GRAVE.company,
+    role: SAMPLE_RISEN_GRAVE.role,
+    dateApplied: daysAgo(20),
+    stage: "Recruiter screen",
+    status: "Active",
+    notes: "Reapplied after working through the coroner's plan.",
+    rejectionEmail: "",
+    cooldownMonths: 6,
+    lastUpdated: daysAgo(6),
+    parentGraveId: graveId,
+    preventionPlan: plan,
+    preventionPlanChecklist: plan.map((_, i) => i < 2),
+  };
+}

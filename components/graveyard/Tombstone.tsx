@@ -33,10 +33,12 @@ interface TombstoneProps {
   risen?: boolean;
   /** A dialog is open in front of the graveyard: a new epitaph waits to be carved */
   carvePaused?: boolean;
+  /** The coroner's tour points at this stone through data-tour */
+  tourAnchor?: string;
   onClick: () => void;
 }
 
-export function Tombstone({ application, today, risen = false, carvePaused = false, onClick }: TombstoneProps) {
+export function Tombstone({ application, today, risen = false, carvePaused = false, tourAnchor, onClick }: TombstoneProps) {
   // An epitaph that arrives while this stone stands (a new autopsy) is carved
   // into it; one it already bore when it appeared is simply there
   const [epitaphAtFirst] = useState(application.autopsy?.epitaph);
@@ -53,6 +55,7 @@ export function Tombstone({ application, today, risen = false, carvePaused = fal
   return (
     <button
       onClick={onClick}
+      data-tour={tourAnchor}
       className={`
         relative group cursor-pointer transition-transform duration-200
         hover:scale-105 focus-visible:scale-105 pb-5

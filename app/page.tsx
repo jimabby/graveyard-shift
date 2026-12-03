@@ -2,7 +2,14 @@
 
 import { useState, useEffect, useRef } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
-import { db, getSettings, updateSettings } from "@/lib/db";
+import {
+  db,
+  getSettings,
+  updateSettings,
+  loadDemoGraveyard,
+  clearDemoGraveyard,
+  DEMO_SIZE,
+} from "@/lib/db";
 import {
   daysSince,
   isGhost,
@@ -12,8 +19,11 @@ import {
   buildMarkRejectedPatch,
   buildBuryGhostPatch,
   buildMarkAlivePatch,
+  buildAdvanceStagePatch,
+  buildOfferPatch,
   buildResurrectedApplication,
   buildVerdictCases,
+  premonitionFor,
 } from "@/lib/types";
 import type {
   Application,
@@ -38,6 +48,8 @@ import {
 } from "@/components/modals/RejectionIntakeModal";
 import { GmailModal, type GmailSession } from "@/components/modals/GmailModal";
 import { Dashboard } from "@/components/dashboard/Dashboard";
+import { CoronerTour } from "@/components/ui/CoronerTour";
+import { TOUR_STEPS } from "@/lib/tour";
 
 type ModalState =
   | { type: "none" }
@@ -71,6 +83,9 @@ export default function Home() {
   const [dashboardOpen, setDashboardOpen] = useState(false);
   // The element that opened the current dialog, to return focus to (costume-polish Requirement 6.3)
   const lastFocusRef = useRef<HTMLElement | null>(null);
+  // The coroner's tour, and the element that started it (focus returns there)
+  const [tourOpen, setTourOpen] = useState(false);
+  const tourOpenerRef = useRef<HTMLElement | null>(null);
   // Gmail for this visit only: the token and results are never saved
   const [gmailSession, setGmailSession] = useState<GmailSession | null>(null);
   const [examinedMail, setExaminedMail] = useState<string[]>([]);
@@ -101,6 +116,60 @@ export default function Home() {
     const next = { ...settings, ...patch };
     setSettings(next);
     await updateSettings(patch);
+  }
+
+  // ── The demo graveyard ─────────────────────────────────────────────────────
+
+  async function handleLoadDemo() {
+    const all = await db.applications.toArray();
+    const hasDemo = all.some((a) => a.demo === true);
+    if (hasDemo) {
+      if (
+        !window.confirm(
+          "Reset the demo graveyard? Its fictional records go back to how they started. Your own applications are untouched."
+        )
+      )
+        return;
+    } else if (all.length > 0) {
+      if (
+        !window.confirm(
+          `Add the demo graveyard (${DEMO_SIZE} fictional applications) beside your own? You can clear it later with one click.`
+        )
+      )
+        return;
+    }
+    try {
+      await loadDemoGraveyard();
+    } catch {
+      alert("The gravedigger dropped his spade. Try loading the demo again.");
+      return;
+    }
+    if (settings.tourSeen !== true) {
+      setDashboardOpen(false);
+      startTour();
+    }
+  }
+
+  // ── The coroner's tour ─────────────────────────────────────────────────────
+
+  function startTour() {
+    if (modal.type !== "none") return;
+    tourOpenerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setDashboardOpen(false);
+    setTourOpen(true);
+  }
+
+  function endTour() {
+    setTourOpen(false);
+    void handleUpdateSettings({ tourSeen: true });
+    requestAnimationFrame(() => {
+      const el = tourOpenerRef.current;
+      if (el?.isConnected) el.focus();
+    });
+  }
+
+  async function handleClearDemo() {
+    await clearDemoGraveyard();
   }
 
   // ── Opening and closing dialogs ────────────────────────────────────────────
@@ -238,6 +307,29 @@ export default function Home() {
       app.id,
       rejectionEmail ? { ...patch, rejectionEmail } : patch
     );
+    closeModal();
+  }
+
+  // ── One-click progress ─────────────────────────────────────────────────────
+
+  async function handleAdvanceStage(app: Application) {
+    if (app.id == null) return;
+    const patch = buildAdvanceStagePatch(app);
+    if (Object.keys(patch).length === 0) return; // not Active, or already at the final round
+    await db.applications.update(app.id, patch);
+    playHeartbeat(); // it lives on
+    // Keep the dialog open on the new stage, only if it is still this application's
+    const updated = await db.applications.get(app.id);
+    if (updated) {
+      setModal((prev) => (isAutopsyOf(prev, app.id) ? { type: "autopsy", app: updated } : prev));
+    }
+  }
+
+  async function handleMarkOffer(app: Application) {
+    if (app.id == null) return;
+    const patch = buildOfferPatch(app);
+    if (Object.keys(patch).length === 0) return; // only an Active application can become an offer
+    await db.applications.update(app.id, patch);
     closeModal();
   }
 
@@ -379,6 +471,7 @@ export default function Home() {
         onAddNew={() => openModal({ type: "new" })}
         onPasteEmail={() => openModal({ type: "intake" })}
         onCheckGmail={GOOGLE_CLIENT_ID ? () => openModal({ type: "gmail" }) : undefined}
+        onLoadDemo={handleLoadDemo}
         onToggleDashboard={() => setDashboardOpen((v) => !v)}
         dashboardOpen={dashboardOpen}
       />
@@ -399,6 +492,9 @@ export default function Home() {
             onGhostClick={handleGhostClick}
             onAddNew={() => openModal({ type: "new" })}
             onPasteEmail={() => openModal({ type: "intake" })}
+            onLoadDemo={handleLoadDemo}
+            onClearDemo={handleClearDemo}
+            onStartTour={startTour}
             onBackedUp={(maxId) =>
               handleUpdateSettings({ lastBackupMaxId: maxId, lastBackupAt: new Date().toISOString() })
             }
@@ -487,6 +583,8 @@ export default function Home() {
           onEdit={() => openModal({ type: "edit", app: modal.app })}
           autopsyError={modal.error}
           onMarkRejected={handleMarkRejected}
+          onAdvanceStage={() => handleAdvanceStage(modal.app)}
+          onMarkOffer={() => handleMarkOffer(modal.app)}
           onDelete={() => handleDelete(modal.app)}
           risenAs={applications?.find((a) => a.parentGraveId != null && a.parentGraveId === modal.app.id)}
           parentGrave={
@@ -496,6 +594,7 @@ export default function Home() {
           }
           onOpenApplication={(app) => setModal({ type: "autopsy", app })}
           onSavePlanChecklist={(checklist) => handleSavePlanChecklist(modal.app, checklist)}
+          premonition={premonitionFor(modal.app, applications ?? [])}
         />
       )}
 
@@ -517,6 +616,8 @@ export default function Home() {
           onCancel={closeModal}
         />
       )}
+
+      {tourOpen && <CoronerTour steps={TOUR_STEPS} onEnd={endTour} />}
     </>
   );
 }

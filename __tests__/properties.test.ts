@@ -2202,3 +2202,424 @@ describe("resurrection reminders", () => {
     );
   });
 });
+
+// ─── graveyard-shift-v4, Properties 1–5 ──────────────────────────────────────
+
+import { importDataWithLinks, relinkParents } from "@/lib/types";
+
+describe("linked import", () => {
+  it("Property 1: relinkParents follows links inside the file and drops the rest", () => {
+    // **Validates: Requirements 1.3, 1.4, 1.5**
+    const parentArb = fc.oneof(
+      fc.constant<number | undefined>(undefined),
+      fc.integer({ min: 1, max: 1000 }), // may or may not be in the file
+      fc.integer({ min: 5000, max: 5100 }) // never in the file
+    );
+    const caseArb = fc
+      .uniqueArray(fc.integer({ min: 1, max: 1000 }), { minLength: 1, maxLength: 10 })
+      .chain((sourceIds) =>
+        fc.tuple(
+          fc.constant(sourceIds),
+          fc.uniqueArray(fc.integer({ min: 1001, max: 2000 }), {
+            minLength: sourceIds.length,
+            maxLength: sourceIds.length,
+          }),
+          fc.array(fc.tuple(baseAppArb, parentArb), {
+            minLength: sourceIds.length,
+            maxLength: sourceIds.length,
+          })
+        )
+      );
+    fc.assert(
+      fc.property(caseArb, ([sourceIds, newIds, entries]) => {
+        const apps = entries.map(([base, parent]) => {
+          const a = { ...base } as Application;
+          if (parent !== undefined) a.parentGraveId = parent;
+          return a;
+        });
+        const result = relinkParents(apps, sourceIds, newIds);
+        const withParent = apps.map((a, i) => ({ a, i })).filter(({ a }) => a.parentGraveId !== undefined);
+        expect(result).toHaveLength(withParent.length);
+        withParent.forEach(({ a, i }, k) => {
+          expect(result[k].id).toBe(newIds[i]);
+          const at = sourceIds.indexOf(a.parentGraveId as number);
+          if (at >= 0) expect(result[k].parentGraveId).toBe(newIds[at]);
+          else expect(result[k].parentGraveId).toBeUndefined();
+          const p = result[k].parentGraveId;
+          expect(p === undefined || newIds.includes(p)).toBe(true);
+        });
+      }),
+      { numRuns: 100 }
+    );
+  });
+
+  it("Property 2: importDataWithLinks agrees with importData and reports each record's source id", () => {
+    // **Validates: Requirements 1.1, 1.2**
+    const brokenArb = fc.oneof(
+      fc.constant(null),
+      fc.constant(7),
+      fc.constant("x"),
+      fc.record({ id: fc.integer({ min: 1, max: 100 }), company: fc.constant("") })
+    );
+    const entryArb = fc.oneof(
+      fc.tuple(fc.constant(true), baseAppArb, fc.option(fc.integer({ min: 1, max: 1000 }), { nil: undefined })),
+      fc.tuple(fc.constant(false), brokenArb, fc.constant<number | undefined>(undefined))
+    );
+    fc.assert(
+      fc.property(fc.array(entryArb, { maxLength: 12 }), (entries) => {
+        const raws: unknown[] = entries.map(([valid, rec, id]) =>
+          valid ? (id === undefined ? rec : { ...(rec as object), id }) : rec
+        );
+        const expectedIds = entries.filter(([valid]) => valid).map(([, , id]) => id);
+        const payload = { applications: raws };
+        const linked = importDataWithLinks(payload);
+        expect(linked.applications).toEqual(importData(payload));
+        expect(linked.sourceIds).toHaveLength(linked.applications.length);
+        expect(linked.sourceIds).toEqual(expectedIds);
+      }),
+      { numRuns: 100 }
+    );
+  });
+});
+
+describe("the demo flag", () => {
+  it("Property 3: survives a round trip, and nothing else becomes demo", () => {
+    // **Validates: Requirement 2.8**
+    const notTrueArb = fc.oneof(
+      fc.constant(false),
+      fc.constant(undefined),
+      fc.constant(null),
+      fc.string(),
+      fc.integer()
+    );
+    fc.assert(
+      fc.property(baseAppArb, notTrueArb, (base, other) => {
+        const flagged = { ...base, id: 1, demo: true } as Application;
+        expect(importData(exportData([flagged]))[0].demo).toBe(true);
+        const unflagged = { ...base, id: 1, demo: other } as unknown as Application;
+        const back = importData(exportData([unflagged]))[0];
+        expect("demo" in back).toBe(false);
+      }),
+      { numRuns: 100 }
+    );
+  });
+
+  it("Property 4: demo records are never waiting for a backup", () => {
+    // **Validates: Requirement 2.9**
+    fc.assert(
+      fc.property(
+        fc.uniqueArray(fc.tuple(fc.integer({ min: 1, max: 500 }), fc.boolean()), {
+          selector: ([id]) => id,
+          maxLength: 20,
+        }),
+        fc.option(fc.integer({ min: 0, max: 500 }), { nil: undefined }),
+        (rows, lastBackupMaxId) => {
+          const apps = rows.map(([id, demo]) => (demo ? { id, demo: true } : { id })) as Application[];
+          const expected = rows.filter(([id, demo]) => !demo && id > (lastBackupMaxId ?? 0)).length;
+          expect(unbackedCount(apps, lastBackupMaxId)).toBe(expected);
+        }
+      ),
+      { numRuns: 100 }
+    );
+  });
+
+  it("Property 5: a demo grave rises as demo; a real one does not", () => {
+    // **Validates: Requirement 2.7**
+    fc.assert(
+      fc.property(
+        baseAppArb,
+        fc.integer({ min: 1, max: 10_000 }),
+        fc.array(fc.boolean(), { maxLength: 5 }),
+        (base, id, checklist) => {
+          const grave = { ...base, id, status: "Rejected" } as Application;
+          expect(buildResurrectedApplication({ ...grave, demo: true }, checklist).demo).toBe(true);
+          expect("demo" in buildResurrectedApplication({ ...grave, demo: undefined }, checklist)).toBe(false);
+          expect("demo" in buildResurrectedApplication(grave, checklist)).toBe(false);
+        }
+      ),
+      { numRuns: 100 }
+    );
+  });
+});
+
+describe("the demo's risen pair on every day of judging", () => {
+  it("Property 6: the child is consistent with its grave from 1 December to 31 January", async () => {
+    // **Validates: Requirements 2.5, 2.6**
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      for (let day = 0; day < 62; day++) {
+        const now = new Date(2026, 11, 1 + day, 12);
+        vi.setSystemTime(now);
+        vi.resetModules();
+        const { SAMPLE_RISEN_GRAVE, sampleRisenChild } = await import("@/lib/sampleData");
+        const { isGhost: ghost, canResurrect: can, risenGraveIds: risen, daysBetween: between, getLocalDateString: today } =
+          await import("@/lib/types");
+        fc.assert(
+          fc.property(fc.integer({ min: 1, max: 10_000 }), (id) => {
+            const grave = { ...SAMPLE_RISEN_GRAVE, id } as Application;
+            const child = { ...sampleRisenChild(id), id: id + 1 } as Application;
+            const plan = grave.autopsy!.preventionPlan;
+            expect(child.status).toBe("Active");
+            expect(ghost(child, 30, now.getTime())).toBe(false);
+            expect(child.parentGraveId).toBe(id);
+            expect(child.preventionPlan).toEqual(plan);
+            expect(child.preventionPlanChecklist).toHaveLength(plan.length);
+            expect(child.preventionPlanChecklist!.filter(Boolean)).toHaveLength(2);
+            expect(between(grave.dateOfDeath!, today(now))).toBeGreaterThanOrEqual(200);
+            expect(can(grave, risen([grave, child]))).toBe(false);
+          }),
+          { numRuns: 5 }
+        );
+      }
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+import { wrappedYears, defaultWrappedYear } from "@/lib/types";
+
+describe("Graveyard Wrapped year choice", () => {
+  const wrappedAppArb = fc
+    .record({
+      base: baseAppArb,
+      dateOfDeath: fc.option(isoDateArb, { nil: undefined }),
+    })
+    .map(({ base, dateOfDeath }) => ({ ...base, dateOfDeath }) as Application);
+  const appsArb = fc.array(wrappedAppArb, { maxLength: 30 });
+
+  // Any day in the generated range, plus a forced January day of any year in range
+  const januaryArb = fc
+    .tuple(fc.integer({ min: 2020, max: 2030 }), fc.integer({ min: 1, max: 31 }))
+    .map(([y, d]) => `${y}-01-${String(d).padStart(2, "0")}`);
+  const todayArb = fc.oneof(isoDateArb, januaryArb);
+
+  it("Property 7: picks a year worth wrapping", () => {
+    // **Validates: Requirements 3.1, 3.2**
+    fc.assert(
+      fc.property(appsArb, todayArb, (apps, today) => {
+        const years = wrappedYears(apps);
+
+        for (let i = 1; i < years.length; i++) expect(years[i]).toBeLessThan(years[i - 1]);
+        for (const year of years) {
+          const y = computeYearInTheGrave(apps, year);
+          expect(y.applied + y.deaths + y.offers).toBeGreaterThan(0);
+        }
+
+        const chosen = defaultWrappedYear(apps, today);
+        const current = Number(today.slice(0, 4));
+        if (years.length > 0) expect(years).toContain(chosen);
+        else expect(chosen).toBe(current);
+        if (today.slice(5, 7) === "01" && years.includes(current - 1)) {
+          expect(chosen).toBe(current - 1);
+        }
+      }),
+      { numRuns: 100 }
+    );
+  });
+
+  it("with no applications it returns the current year, in January too", () => {
+    expect(defaultWrappedYear([], "2027-01-15")).toBe(2027);
+    expect(defaultWrappedYear([], "2026-06-15")).toBe(2026);
+  });
+});
+
+// ─── graveyard-shift-v4: one-click progress (Properties 8 and 9) ─────────────
+
+import { STAGE_ORDER, nextStage, buildAdvanceStagePatch, buildOfferPatch } from "@/lib/types";
+
+describe("one-click progress", () => {
+  const appArb: fc.Arbitrary<Application> = baseAppArb.map((a) => ({ ...a, id: 1 }) as Application);
+
+  it("Property 8: advancing a stage moves exactly one step forward", () => {
+    // **Validates: Requirements 4.1, 4.2**
+    fc.assert(
+      fc.property(stageArb, appArb, fc.integer({ min: 1, max: 365 }), (stage, app, threshold) => {
+        const i = STAGE_ORDER.indexOf(stage);
+        expect(nextStage(stage)).toBe(i < STAGE_ORDER.length - 1 ? STAGE_ORDER[i + 1] : null);
+
+        const patch = buildAdvanceStagePatch(app);
+        if (app.status !== "Active" || app.stage === "Final round") {
+          expect(patch).toEqual({});
+        } else {
+          expect(Object.keys(patch).sort()).toEqual(["lastUpdated", "stage"]);
+          expect(patch.stage).toBe(nextStage(app.stage));
+          expect(isGhost({ ...app, ...patch } as Application, threshold)).toBe(false);
+        }
+      }),
+      { numRuns: 100 }
+    );
+  });
+
+  it("Property 9: only the living can receive an offer", () => {
+    // **Validates: Requirements 4.3**
+    fc.assert(
+      fc.property(appArb, (app) => {
+        const patch = buildOfferPatch(app);
+        if (app.status !== "Active") {
+          expect(patch).toEqual({});
+        } else {
+          expect(Object.keys(patch).sort()).toEqual(["lastUpdated", "status"]);
+          expect(patch.status).toBe("Offer");
+          expect(isValidTransition(app.status, "Offer")).toBe(true);
+        }
+      }),
+      { numRuns: 100 }
+    );
+  });
+});
+
+// ─── graveyard-shift-v4: the premonition ─────────────────────────────────────
+
+import { premonitionFor } from "@/lib/types";
+
+// Feature: graveyard-shift-v4, Property 10: a premonition only repeats what the dead have taught
+describe("premonitionFor", () => {
+  // A small pool, so steps repeat across graves; each is varied by case and spacing.
+  // "   " is blank and must never become a warning.
+  const stepArb = fc
+    .tuple(
+      fc.constantFrom("Call the recruiter", "send a thank-you note", "Ask about the team", "Practice system design", "   "),
+      fc.boolean(),
+      fc.constantFrom("", " ", "  ")
+    )
+    .map(([base, upper, pad]) => `${pad}${upper ? base.toUpperCase() : base}${pad}`);
+
+  const planArb = fc.array(stepArb, { maxLength: 3 });
+
+  const graveArb = fc.record({
+    base: baseAppArb,
+    status: fc.constantFrom<ApplicationStatus>("Rejected", "Ghosted", "Active", "Offer"),
+    stageOfDeath: fc.option(stageArb, { nil: undefined }),
+    withDate: fc.boolean(),
+    autopsy: fc.option(
+      fc.tuple(validAutopsyArb, planArb).map(([a, plan]) => ({ ...a, preventionPlan: plan })),
+      { nil: undefined }
+    ),
+  });
+
+  const norm = (s: string) => s.trim().toLowerCase();
+
+  it("repeats only unique, unused, trimmed steps from graves that died at the stage, newest death first", () => {
+    // **Validates: Requirements 5.1, 5.2, 5.3**
+    fc.assert(
+      fc.property(
+        baseAppArb,
+        fc.option(planArb, { nil: undefined }),
+        fc.array(graveArb, { maxLength: 8 }),
+        fc.integer({ min: 0, max: 5 }),
+        fc.boolean(),
+        (appBase, ownPlan, graveSpecs, max, useDefaultMax) => {
+          const app = { ...appBase, id: 1, preventionPlan: ownPlan } as Application;
+          // Unique death dates by position, so "most recent" is unambiguous; the first grave may have none.
+          const apps = graveSpecs.map(
+            (g, i) =>
+              ({
+                ...g.base,
+                id: i + 2,
+                status: g.status,
+                stageOfDeath: g.stageOfDeath,
+                dateOfDeath: g.withDate || i > 0 ? `2024-01-${String(i + 10).padStart(2, "0")}` : undefined,
+                autopsy: g.autopsy,
+              }) as Application
+          );
+          const limit = useDefaultMax ? 3 : max;
+          const result = useDefaultMax ? premonitionFor(app, apps) : premonitionFor(app, apps, max);
+
+          const fallen = apps
+            .filter((g) => isGrave(g.status) && (g.stageOfDeath ?? g.stage) === app.stage)
+            .sort((a, b) => (b.dateOfDeath ?? "").localeCompare(a.dateOfDeath ?? ""));
+
+          if (app.status !== "Active" || fallen.length === 0) {
+            expect(result).toBeNull();
+            return;
+          }
+          expect(result).not.toBeNull();
+          const p = result!;
+          expect(p.stage).toBe(app.stage);
+          expect(p.deaths).toBe(fallen.length);
+          expect(p.examined).toBe(fallen.filter((g) => g.autopsy).length);
+          expect(p.warnings.length).toBeLessThanOrEqual(limit);
+
+          const keys = p.warnings.map(norm);
+          expect(new Set(keys).size).toBe(keys.length);
+          const own = new Set((app.preventionPlan ?? []).map(norm));
+          const taught = new Set(fallen.flatMap((g) => g.autopsy?.preventionPlan ?? []).map((s) => s.trim()));
+          for (const w of p.warnings) {
+            expect(own.has(norm(w))).toBe(false);
+            expect(norm(w)).not.toBe("");
+            expect(w).toBe(w.trim());
+            expect(taught.has(w)).toBe(true);
+          }
+
+          // The first warning is the first unused step of the newest examined grave that has one.
+          const firstUnused = fallen
+            .flatMap((g) => g.autopsy?.preventionPlan ?? [])
+            .find((s) => norm(s) !== "" && !own.has(norm(s)));
+          if (limit > 0 && firstUnused !== undefined) {
+            expect(p.warnings[0]).toBe(firstUnused.trim());
+          } else {
+            expect(p.warnings).toEqual([]);
+          }
+        }
+      ),
+      { numRuns: 200 }
+    );
+  });
+
+  it("drops a step that differs from an earlier one, or from the application's own plan, only by case and spacing", () => {
+    const base = { company: "Acme", role: "Dev", dateApplied: "2024-01-01", cooldownMonths: 3, notes: "", rejectionEmail: "", lastUpdated: "2024-01-01T00:00:00.000Z" };
+    const report = (plan: string[]) => ({ causeOfDeath: "c", fatalWound: "w", contributingFactors: ["f"], lessons: ["l"], preventionPlan: plan, epitaph: "e" });
+    const app = { ...base, id: 1, stage: "Applied", status: "Active", preventionPlan: ["ask about the team"] } as Application;
+    const old = { ...base, id: 2, stage: "Applied", status: "Rejected", dateOfDeath: "2024-02-01", autopsy: report(["Old step"]) } as Application;
+    const recent = {
+      ...base, id: 3, stage: "Applied", status: "Ghosted", dateOfDeath: "2024-03-01",
+      autopsy: report(["  CALL the recruiter ", "call the recruiter", " Ask About The Team", "Send a note"]),
+    } as Application;
+    expect(premonitionFor(app, [old, recent])).toEqual({
+      stage: "Applied", deaths: 2, examined: 2, warnings: ["CALL the recruiter", "Send a note", "Old step"],
+    });
+  });
+});
+
+// ─── graveyard-shift-v4: the coroner's tour ──────────────────────────────────
+
+import { TOUR_STEPS, nextAvailableStep } from "@/lib/tour";
+
+// Feature: graveyard-shift-v4, Property 11: the tour never lands on a missing anchor
+describe("nextAvailableStep", () => {
+  it("Property 11: returns the nearest present step in the direction, or null", () => {
+    // **Validates: Requirements 11.1**
+    fc.assert(
+      fc.property(
+        fc.array(fc.boolean(), { minLength: TOUR_STEPS.length, maxLength: TOUR_STEPS.length }),
+        fc.integer({ min: -1, max: TOUR_STEPS.length }),
+        fc.constantFrom<1 | -1>(1, -1),
+        (pattern, from, direction) => {
+          const present = new Set(TOUR_STEPS.filter((_, i) => pattern[i]).map((s) => s.anchor));
+          const result = nextAvailableStep(TOUR_STEPS, from, direction, (a) => present.has(a));
+          const candidates: number[] = [];
+          for (let i = from + direction; i >= 0 && i < TOUR_STEPS.length; i += direction) {
+            if (present.has(TOUR_STEPS[i].anchor)) candidates.push(i);
+          }
+          if (result === null) return candidates.length === 0;
+          return (
+            (result - from) * direction > 0 &&
+            present.has(TOUR_STEPS[result].anchor) &&
+            result === candidates[0]
+          );
+        }
+      ),
+      { numRuns: 100 }
+    );
+  });
+
+  it("every tour text has at most 45 words, and the anchors come in the agreed order", () => {
+    for (const step of TOUR_STEPS) {
+      expect(step.text.trim().split(/\s+/).length).toBeLessThanOrEqual(45);
+    }
+    expect(TOUR_STEPS.map((s) => s.anchor)).toEqual([
+      "title", "departed", "unexamined", "ready", "ghosts", "premonition", "timewalk", "dashboard",
+    ]);
+  });
+});

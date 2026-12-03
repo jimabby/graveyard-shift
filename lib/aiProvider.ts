@@ -40,7 +40,7 @@ export const AI_PROVIDERS: AiProvider[] = ["anthropic", "openai", "gemini", "dee
 /**
  * Model per provider. The spec named gpt-4o, gemini-2.0-flash and deepseek-chat;
  * DeepSeek switched deepseek-chat off on 24 July 2026 and OpenAI switches gpt-4o
- * off on 14 January 2027, during judging, so these follow Hiro's current models.
+ * off on 14 January 2027, during judging, so these follow the current models.
  * Claude is the current Sonnet: strong enough for an autopsy, and kinder to a
  * user paying with their own key than Opus.
  * The Gemini entry is a fallback: the newest stable Flash model the key can use
@@ -139,7 +139,7 @@ export const OPENAI_COMPATIBLE_BASE_URL: Record<Exclude<AiProvider, "anthropic">
 
 /**
  * Chat Completions parameters for an OpenAI-compatible provider, with each
- * provider's quirks (the same ones Hiro handles in its openai.js):
+ * provider's quirks:
  * - OpenAI reasoning models (gpt-5, o-series) take max_completion_tokens, spend
  *   part of it thinking, and reject max_tokens.
  * - DeepSeek's current models think unless told not to, and the thinking counts
@@ -195,7 +195,7 @@ export function buildOpenAiCompatibleParams(
 
 /**
  * The newest stable "gemini-N(.N)-flash" model in a list of model ids, or ""
- * (ported from Hiro's pickGeminiDefault). Versions compare part by part, so
+ * (the same selection rule other Gemini clients use). Versions compare part by part, so
  * 3.10 beats 3.8.
  */
 export function pickGeminiModel(ids: string[]): string {

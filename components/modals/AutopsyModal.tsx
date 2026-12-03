@@ -6,14 +6,15 @@ import { buildResurrectionCalendar, icsTimestamp, reminderFileName } from "@/lib
 import { Modal } from "./Modal";
 import { DeleteButton } from "@/components/ui/DeleteButton";
 import { Flatline } from "@/components/ui/Flatline";
-import type { Application, AutopsyReport } from "@/lib/types";
+import type { Application, AutopsyReport, Premonition } from "@/lib/types";
 import {
   isReadyToResurrect,
   getLocalDateString,
   formatLocalDate,
   deathDateProblem,
+  nextStage,
 } from "@/lib/types";
-import { drawTombstoneCard, tombstoneFileName } from "@/lib/shareCard";
+import { drawTombstoneCard, STAGE_PHRASE, tombstoneFileName } from "@/lib/shareCard";
 import { saveFile } from "@/lib/backup";
 
 interface AutopsyModalProps {
@@ -24,6 +25,10 @@ interface AutopsyModalProps {
   onEdit: () => void;
   autopsyError?: string;
   onMarkRejected?: (app: Application, date: string, rejectionEmail?: string) => void;
+  /** Active only: moves the application to the next stage */
+  onAdvanceStage?: () => void;
+  /** Active only: turns the application into an offer */
+  onMarkOffer?: () => void;
   onDelete?: () => void;
   /** The application this grave rose as, once it has risen */
   risenAs?: Application;
@@ -33,6 +38,8 @@ interface AutopsyModalProps {
   onOpenApplication?: (app: Application) => void;
   /** Saves the ticks on a risen application's prevention plan */
   onSavePlanChecklist?: (checklist: boolean[]) => void;
+  /** Active only: what the graves at this application's stage have taught */
+  premonition?: Premonition | null;
 }
 
 export function AutopsyModal({
@@ -43,11 +50,14 @@ export function AutopsyModal({
   onEdit,
   autopsyError,
   onMarkRejected,
+  onAdvanceStage,
+  onMarkOffer,
   onDelete,
   risenAs,
   parentGrave,
   onOpenApplication,
   onSavePlanChecklist,
+  premonition,
 }: AutopsyModalProps) {
   const [loading, setLoading] = useState(false);
   const [localError, setLocalError] = useState("");
@@ -251,6 +261,9 @@ export function AutopsyModal({
         </>
       )}
 
+      {/* A living application at a stage where earlier ones died */}
+      {!isGrave && premonition && <PremonitionPanel premonition={premonition} />}
+
       {/* A risen application: the coroner's plan for this second life */}
       {!isGrave && application.parentGraveId != null && plan.length > 0 && (
         <PlanChecklist
@@ -282,6 +295,24 @@ export function AutopsyModal({
               title="Save this tombstone as an image to share"
             >
               {saving ? "⏳ Carving…" : "🖼 Save as image"}
+            </button>
+          )}
+          {application.status === "Active" && onAdvanceStage && nextStage(application.stage) && (
+            <button
+              onClick={onAdvanceStage}
+              className="text-sm px-4 py-2 rounded transition-colors hover:bg-white/5 focus-visible:ring-2 focus-visible:ring-grave-glow text-grave-alive"
+              style={{ border: "1px solid rgba(74,138,90,0.4)" }}
+            >
+              ➜ Moved on to {nextStage(application.stage)}
+            </button>
+          )}
+          {application.status === "Active" && onMarkOffer && (
+            <button
+              onClick={onMarkOffer}
+              className="text-sm px-4 py-2 rounded transition-colors hover:bg-white/5 focus-visible:ring-2 focus-visible:ring-grave-glow text-grave-gold"
+              style={{ border: "1px solid rgba(200,168,75,0.4)" }}
+            >
+              🌅 An offer!
             </button>
           )}
           {application.status === "Active" && onMarkRejected && (
@@ -621,6 +652,40 @@ function ResurrectionPanel({
         )}
       </div>
     </div>
+  );
+}
+
+/** What the dead at this stage can tell a living application */
+function PremonitionPanel({ premonition }: { premonition: Premonition }) {
+  const { stage, deaths, examined, warnings } = premonition;
+  return (
+    <section
+      className="mb-4 p-4 rounded"
+      style={{ background: "rgba(160,180,255,0.06)", border: "1px solid rgba(160,180,255,0.3)" }}
+      aria-label="A premonition"
+    >
+      <h3 className="font-spooky text-sm text-grave-ghost mb-2">🔮 A premonition</h3>
+      <p className="text-sm text-grave-fog">
+        You have died at {STAGE_PHRASE[stage]} {deaths} {deaths === 1 ? "time" : "times"} before.
+      </p>
+      {examined === 0 ? (
+        <p className="mt-2 text-sm text-grave-muted">
+          None of those graves has been examined yet. Request their autopsies and the coroner will have advice for
+          this one.
+        </p>
+      ) : (
+        warnings.length > 0 && (
+          <ul className="mt-2 space-y-1.5 list-none">
+            {warnings.map((w, i) => (
+              <li key={i} className="flex gap-2 text-sm text-grave-fog">
+                <span aria-hidden="true" className="text-grave-ghost">✦</span>
+                <span>{w}</span>
+              </li>
+            ))}
+          </ul>
+        )
+      )}
+    </section>
   );
 }
 

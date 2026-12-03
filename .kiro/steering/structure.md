@@ -5,6 +5,8 @@ graveyard-shift/
 ├── app/                        # Next.js App Router
 │   ├── layout.tsx              # Root layout (metadata, body classes)
 │   ├── page.tsx                # Single-page app shell — all state lives here
+│   ├── opengraph-image.tsx     # Link-preview card (1200 × 630, next/og, no network)
+│   ├── twitter-image.tsx       # The same card for Twitter/X
 │   ├── globals.css             # Global styles / Tailwind base
 │   └── api/
 │       ├── autopsy/route.ts         # POST /api/autopsy — autopsy report
@@ -31,12 +33,14 @@ graveyard-shift/
 │   └── ui/
 │       ├── Toolbar.tsx         # Top bar: actions, sound toggle, ghost threshold, ⚙ AI settings panel
 │       ├── DeleteButton.tsx    # Two-step delete confirmation button
+│       ├── CoronerTour.tsx     # The guided tour: spotlight, card, focus trap (steps come from lib/tour.ts)
 │       ├── Flatline.tsx        # ECG trace shown while the coroner examines
 │       └── CarvedText.tsx      # A new epitaph carved letter by letter (instant under reduced motion)
 │
 ├── lib/
 │   ├── types.ts                # All domain types, constants, and pure helpers
-│   ├── db.ts                   # Dexie DB definition (version 2) and settings helpers
+│   ├── db.ts                   # Dexie DB definition (version 2), settings helpers, and the demo helpers loadDemoGraveyard, clearDemoGraveyard and DEMO_SIZE
+│   ├── tour.ts                 # TOUR_STEPS (anchor, title, text) and nextAvailableStep (pure)
 │   ├── autopsy.ts              # Tool schemas and validators: autopsy report, parsed rejection, verdict
 │   ├── aiProvider.ts           # callAi: the only code that talks to Anthropic / OpenAI / Gemini / DeepSeek
 │   ├── apiHelpers.ts           # missingKeyResponse, coronerErrorResponse, userKeyFrom, providerFrom, limitServerKey
