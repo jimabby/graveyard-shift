@@ -3,7 +3,7 @@
   "hooks": [
     {
       "name": "Run tests after each spec task",
-      "trigger": "PostTaskExecution",
+      "trigger": "PostTaskExec",
       "description": "Runs npm run test after every spec task finishes.",
       "action": {
         "type": "command",

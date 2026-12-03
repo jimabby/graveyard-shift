@@ -2,7 +2,7 @@
 
 A local-first job-hunt tracker that turns every rejection into a tombstone. Each dead application gets an AI-generated autopsy report from Victorian coroner Dr. Cornelius Grimsby, a resurrection countdown, and a spooky graveyard scene to haunt you into applying again.
 
-**[Live demo →](https://graveyard-shift-psi.vercel.app)** | **[Video walkthrough →](https://your-video-link-here)**
+**[Live demo →](https://graveyard-shift-psi.vercel.app)** | **[Video walkthrough →](https://www.youtube.com/watch?v=IfpvdbqobmA)**
 
 ---
 
@@ -223,13 +223,13 @@ Five hooks are defined in `.kiro/hooks/`. The file-save hooks run when Kiro's ag
 
 **`test-on-save.json`** runs `npm run test` whenever the agent saves a file in `lib/` or `__tests__/`, so a failing property and its fast-check counterexample show up straight away.
 
-**`test-after-task.json`** runs `npm run test` after every spec task finishes (the `PostTaskExecution` trigger).
+**`test-after-task.json`** runs `npm run test` after every spec task finishes (the `PostTaskExec` trigger). Until v4 the file spelled the trigger `PostTaskExecution`, which Kiro does not recognise, so the hook never ran; Kiro's log warned about it, and the name was corrected after v4.
 
 **`api-route-check.json`** fires an agent when the agent saves an `app/api/**/route.ts` file. The agent checks the route against `api-routes.md`: it resolves the key with `resolveAiTarget`, calls `limitServerKey`, caps input with `capText` or a sanitiser, calls the model only through `callAi`, validates the answer, and returns errors through `coronerErrorResponse`. It lists the problems and does not edit the file.
 
 **`omens-key-check.json`** fires an agent when the agent saves a `.tsx` file in `components/graveyard/`. The agent compares the "Reading the omens" list in `GraveyardScene.tsx` with the omens in `spooky-ui.md` and lists any mismatch without editing.
 
-The first two hooks were added late (`e5b3bf9`), after most of the code existed, so there is no record of them catching anything yet. The problems the UI hook looks for (invalid colours, 9px text, unlabelled tombstones) are exactly what the `costume-polish` spec then fixed.
+The first two hooks were added late (`e5b3bf9`), after most of the code existed. The v4 build is the first with a record of them running (see "v4" below). The problems the UI hook looks for (invalid colours, 9px text, unlabelled tombstones) are exactly what the `costume-polish` spec then fixed.
 
 ### Another AI assistant, part 1: a round of bug fixes
 
@@ -254,14 +254,15 @@ Three additions outside the specs, also made with Claude Code. "Check Gmail" (`l
 
 ### v4: a review, then a spec built in Kiro
 
-The `graveyard-shift-v4` spec was drafted with Claude Code from a review of the whole project, then implemented in Kiro task by task. The review found four defects: importing a backup broke the link between a risen application and its grave, the demo could be loaded twice but never removed, Graveyard Wrapped showed an almost empty year all through January, and two comments named an unrelated project. The spec fixes those, improves the first impression (a demo entry point, the coroner's tour, link previews), and adds the one-click stage and offer actions and the premonition.
+The `graveyard-shift-v4` spec was drafted with Claude Code from a review of the whole project, then implemented in Kiro task by task. The review found four defects: importing a backup broke the link between a risen application and its grave, the demo could be loaded twice but never removed, Graveyard Wrapped showed an almost empty year all through January, and three comments named an unrelated project. The spec fixes those, improves the first impression (a demo entry point, the coroner's tour, link previews), and adds the one-click stage and offer actions and the premonition.
 
-Four hooks ran during the build:
+Kiro ran the spec with "Run all tasks", which hands each task to a `spec-task-execution` sub-agent. The hooks fired on that sub-agent's saves, and Kiro's session history records 142 hook runs during the build:
 
-- **`test-on-save`** ran `npm run test` whenever the agent saved a file in `lib/` or `__tests__/`.
-- **`test-after-task`** ran `npm run test` after each task finished.
-- **`spooky-ui-lint`** checked each saved `.tsx` file in `components/` or `app/` against `spooky-ui.md`.
-- **`omens-key-check`** compared the "Reading the omens" list with `spooky-ui.md` when a file in `components/graveyard/` was saved. The crystal ball was added to both in the same task for that reason.
+- **`spooky-ui-lint`** ran 85 times, on `.tsx` saves in `components/` and `app/`.
+- **`omens-key-check`** ran 35 times, on saves in `components/graveyard/`. The crystal ball went into the in-app omens list and into `spooky-ui.md` in the same task, so the two lists matched by the end of that task.
+- **`test-on-save`** ran 22 times, on saves in `lib/` and `__tests__/`.
+- **`api-route-check`** did not fire, because v4 changed no API route.
+- **`test-after-task`** did not run: its trigger was misspelled (see above), and Kiro's log warned about it. The two checkpoint tasks (6 and 13) ran the tests, lint and build as commands instead.
 
 The suite grew from 112 to 126 tests, with one property for each new rule, and passes in the local time zone and with `TZ=America/New_York`.
 
