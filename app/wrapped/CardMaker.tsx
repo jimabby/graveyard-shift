@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { Interactive } from "@/components/ui/Interactive";
 import { useState, useSyncExternalStore } from "react";
 import { Preview } from "@/components/ui/SharePreview";
 import { drawRecapCard } from "@/lib/shareCard";
@@ -45,33 +46,35 @@ export function CardMaker({ currentYear: buildYear }: { currentYear: number }) {
           setStarted(true);
           if (!invalid) requestAnimationFrame(() => document.getElementById("recap-result")?.focus());
         }}>
-          <label className="gs-year">Year of application
-            <select value={year} onChange={e => {
-              setYear(Number(e.target.value));
-              setSubmitted(false);
-            }}>
-              {Array.from({ length: 6 }, (_, i) => <option key={i}>{currentYear - i}</option>)}
-            </select>
-          </label>
-          <div className="gs-fields">
-            {fields.map(([key, label]) => <label key={key}>{label}
-              <input type="text" inputMode="numeric" maxLength={6} autoComplete="off" placeholder="0"
-                value={entries[key]} onFocus={e => e.target.select()} onChange={e => {
-                  setStarted(true);
-                  setSubmitted(false);
-                  setEntries({ ...entries, [key]: e.target.value });
-                }} />
-            </label>)}
-          </div>
-          <p className="gs-hint">Count each application once by its latest outcome. Include pending applications only in the total sent.</p>
-          {submitted && invalid && <p role="alert" className="gs-error">{result}</p>}
-          <div className="gs-actions">
-            <button type="submit" className="gs-btn gs-gold">Make my card →</button>
-            <button type="button" className="gs-btn" onClick={() => {
-              setEntries(blank); setYear(currentYear); setStarted(false); setSubmitted(false);
-            }}>Reset</button>
-          </div>
-          <p className="gs-hint">No sign-in. Your numbers stay in this tab and disappear on reload.</p>
+          <Interactive label="Card totals">
+            <label className="gs-year">Year of application
+              <select value={year} onChange={e => {
+                setYear(Number(e.target.value));
+                setSubmitted(false);
+              }}>
+                {Array.from({ length: 6 }, (_, i) => <option key={i}>{currentYear - i}</option>)}
+              </select>
+            </label>
+            <div className="gs-fields">
+              {fields.map(([key, label]) => <label key={key}>{label}
+                <input type="text" inputMode="numeric" maxLength={6} autoComplete="off" placeholder="0"
+                  value={entries[key]} onFocus={e => e.target.select()} onChange={e => {
+                    setStarted(true);
+                    setSubmitted(false);
+                    setEntries({ ...entries, [key]: e.target.value });
+                  }} />
+              </label>)}
+            </div>
+            <p className="gs-hint">Count each application once by its latest outcome. Include pending applications only in the total sent.</p>
+            {submitted && invalid && <p role="alert" className="gs-error">{result}</p>}
+            <div className="gs-actions">
+              <button type="submit" className="gs-btn gs-gold">Make my card →</button>
+              <button type="button" className="gs-btn" onClick={() => {
+                setEntries(blank); setYear(currentYear); setStarted(false); setSubmitted(false);
+              }}>Reset</button>
+            </div>
+            <p className="gs-hint">No sign-in. Your numbers stay in this tab and disappear on reload.</p>
+          </Interactive>
         </form>
       </section>
       <section tabIndex={-1} id="recap-result" aria-label="Card preview" className="gs-poster">
