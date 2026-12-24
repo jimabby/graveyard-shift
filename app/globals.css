@@ -92,3 +92,85 @@ html, body {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Annual cards and interview practice */
+.gs-page {
+  width: min(1050px, 90%);
+  margin: auto;
+  min-height: 100vh;
+  padding: 0 0 52px;
+  color: #f3edf9;
+  font-family: Georgia, "Times New Roman", serif;
+  background: radial-gradient(ellipse at 76% 41%, #271c432e, transparent 63%);
+}
+.gs-nav, .gs-between, .gs-next { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+.gs-nav { padding: 25px 0; border-bottom: 1px solid #383045; color: #cdb9ea; font: 15px/1.45 system-ui, sans-serif; }
+.gs-nav a:hover, .gs-link:hover { color: #fff6da; }
+.gs-nav .gs-brand { font: 25px/1.25 "IM Fell English SC", Georgia, serif; color: #f4e8c8; }
+.gs-wrap-grid { display: grid; grid-template-columns: 1.08fr 1fr; gap: 10%; align-items: start; padding: 54px 0 38px; }
+.gs-kicker { color: #bfa7e7; font: bold 12px/1.5 "Courier Prime", monospace; text-transform: uppercase; letter-spacing: .16em; }
+.gs-page h1 { margin: 14px 0 20px; font: 400 clamp(44px, 5.9vw, 74px)/1.04 "IM Fell English", Georgia, serif; letter-spacing: -.035em; }
+.gs-page h1 em { color: #f8da90; }
+.gs-lead, .gs-case, .gs-answer p { font-size: 19px; line-height: 1.55; color: #d5cfe5; }
+.gs-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 17px 18px; }
+.gs-page label { font: 15px/1.4 system-ui, sans-serif; color: #dcd5f0; }
+.gs-page input, .gs-page select {
+  border: 1px solid #484153; background: #171521; border-radius: 8px; color: #f5efff;
+  padding: 9px 13px; font: 20px/1.45 "Courier Prime", monospace;
+}
+.gs-page input { display: block; width: 100%; margin-top: 6px; }
+.gs-year { display: flex; margin: 23px 0 18px; gap: 14px; align-items: center; }
+.gs-year select { cursor: pointer; font-size: 16px; }
+.gs-hint, .gs-error, .gs-preview p { font: 14px/1.55 system-ui, sans-serif; color: #b1abc3; margin-top: 14px; }
+.gs-error { color: #ffb1a6; }
+.gs-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+.gs-btn {
+  padding: 11px 16px; border: 1px solid #544565; color: #eee6fd; background: #211b31;
+  font: 500 15px/1.4 system-ui, sans-serif; border-radius: 9px; text-align: center;
+  display: inline-flex; justify-content: center; align-items: center; min-height: 46px;
+}
+.gs-btn:disabled { opacity: .45; cursor: default; }
+.gs-btn:enabled:hover, a.gs-btn:hover, .gs-btn[aria-pressed="true"] { background: #3a2c51; border-color: #ac8bdd; }
+.gs-btn.gs-gold { font-weight: 650; background: #f2d48a; color: #231934; border-color: #ffeaaf; }
+.gs-btn.gs-gold:enabled:hover { background: #ffeaaf; }
+.gs-page :focus-visible, .gs-link:focus-visible, .gs-btn:focus-visible { outline: 3px solid #d5adff; outline-offset: 4px; }
+.gs-poster { scroll-margin: 18px; min-width: 0; max-width: 440px; width: 100%; margin: auto; }
+.gs-poster > .gs-kicker { display: block; text-align: center; margin-bottom: 15px; }
+.gs-preview img { width: 100%; border: 1px solid #574b67; border-radius: 12px; }
+.gs-poster .gs-preview img { box-shadow: 0 14px 55px #24123580; }
+.gs-poster .gs-actions { justify-content: center; }
+.gs-placeholder {
+  aspect-ratio: 4/5; border: 1px dashed #594a71; padding: 18%;
+  display: flex; flex-direction: column; justify-content: center; text-align: center;
+  font-size: 20px; color: #b1abc3; border-radius: 14px;
+}
+.gs-placeholder div { font-size: 62px; color: #ebcb85; margin-bottom: 30px; }
+.gs-next { border-top: 1px solid #403451; padding-top: 26px; flex-wrap: wrap; }
+.gs-next h2 { font: 28px/1.2 "IM Fell English", Georgia, serif; margin-top: 8px; }
+.gs-link { display: inline-block; margin: 9px 0; text-decoration: underline; text-underline-offset: 4px; color: #d9bfff; font-size: 16px; }
+.gs-sharing { margin: 14px 0; max-width: 410px; }
+.gs-sharing input { accent-color: #d8abff; width: 18px; height: 18px; }
+.gs-practice { max-width: 815px; }
+.gs-practice nav { margin-bottom: 44px; }
+.gs-practice h1 { font-size: clamp(40px, 5.6vw, 65px); }
+.gs-case { margin-top: 20px; }
+.gs-round { overflow: hidden; background: linear-gradient(135deg, #211a32, #110f1b); border: 1px solid #504460; border-radius: 15px; margin: 25px 0 32px; padding: 0 32px 28px; }
+.gs-progress { height: 4px; margin: 0 -32px 22px; background: #443856; }
+.gs-progress div { height: 100%; background: #f2d48a; }
+.gs-time { color: #ffdd91; font: 26px "Courier Prime", monospace; }
+.gs-round h2 { font: 400 clamp(26px, 4vw, 38px)/1.25 Georgia, serif; margin: 20px 0; }
+.gs-round .gs-tip { font: 16px/1.75 system-ui, sans-serif; border-left: 3px solid #9278ba; padding-left: 16px; margin-top: 20px; }
+.gs-answer .gs-kicker { margin: 26px 0 10px; }
+.gs-bottom { margin-top: 24px; padding-top: 20px; border-top: 1px solid #423653; }
+@media (max-width: 760px) {
+  .gs-wrap-grid { grid-template-columns: 1fr; gap: 36px; padding-top: 32px; }
+  .gs-page { max-width: 540px; }
+  .gs-nav { padding: 17px 0; font-size: 13px; gap: 6px; }
+  .gs-nav .gs-brand { font-size: 20px; }
+  .gs-fields { gap: 14px 10px; }
+  .gs-fields label { font-size: 14px; }
+  .gs-round { padding: 0 17px 18px; }
+  .gs-round .gs-between { flex-wrap: wrap; gap: 6px; }
+  .gs-btn { font-size: 14px; padding: 10px 12px; }
+  .gs-bottom .gs-btn { font-size: 13px; padding: 9px 8px; }
+}

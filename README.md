@@ -12,6 +12,12 @@ A local-first job-hunt tracker that turns every rejection into a tombstone. Each
 
 ---
 
+## Try it without an account
+
+- [Make a job hunt recap](https://graveyard-shift-psi.vercel.app/wrapped). Enter four totals for applications sent in one year. The card is drawn in the browser. Copying the tool link never includes your counts. The dashboard uses the dates of each event instead, so an offer this year can come from last year's application.
+- [Practise a 60-second interview answer](https://graveyard-shift-psi.vercel.app/practice). Choose four general questions or ten data engineering questions. Reveal English examples, follow-ups and optional Chinese notes, or download a CSV for Hiro. The timer does not record audio.
+- Tombstone and dashboard previews hide personal details by default. The detailed download is opt-in. Demo-only cards are marked as samples and mixed reports exclude demo data. Check what is visible before sharing. The two new pages need no AI key.
+
 ## What it does
 
 - **A graveyard of rejections.** Every rejected or ghosted application becomes a tombstone. Its shape shows how far you got: a simple stone for Applied, a cross for the recruiter screen, an obelisk for the technical interview, an ornate monument for the final round.

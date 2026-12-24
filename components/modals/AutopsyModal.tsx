@@ -14,6 +14,7 @@ import {
   deathDateProblem,
   nextStage,
 } from "@/lib/types";
+import { SharePreview } from "@/components/ui/SharePreview";
 import { drawTombstoneCard, STAGE_PHRASE, tombstoneFileName } from "@/lib/shareCard";
 import { saveFile } from "@/lib/backup";
 
@@ -64,7 +65,6 @@ export function AutopsyModal({
   const [showRejectPicker, setShowRejectPicker] = useState(false);
   const [rejectDate, setRejectDate] = useState(getLocalDateString());
   const [rejectionEmailDraft, setRejectionEmailDraft] = useState("");
-  const [saving, setSaving] = useState(false);
   const pickerId = useId();
   // The coroner reading the report aloud (the browser's own speech)
   const [speechOk] = useState(canSpeak);
@@ -90,21 +90,6 @@ export function AutopsyModal({
     : null;
   // A risen application carries the plan; older records only point at their grave
   const plan = application.preventionPlan ?? parentGrave?.autopsy?.preventionPlan ?? [];
-
-  async function saveImage() {
-    setSaving(true);
-    setLocalError("");
-    try {
-      const png = await drawTombstoneCard(application);
-      saveFile(png, tombstoneFileName(application.company));
-    } catch (err) {
-      setLocalError(
-        err instanceof Error ? err.message : "The stonemason dropped his chisel. Try again."
-      );
-    } finally {
-      setSaving(false);
-    }
-  }
 
   async function handleAutopsy() {
     setLoading(true);
@@ -276,6 +261,25 @@ export function AutopsyModal({
           }
         />
       )}
+      {isGrave && (
+        <div className="mt-5">
+          <SharePreview
+            key={application.id}
+            label="Preview shareable tombstone"
+            anonymous={{
+              make: () => drawTombstoneCard(application),
+              name: "tombstone-anonymous.png",
+              alt: "Anonymous tombstone showing outcome and application stage",
+            }}
+            detailed={!application.demo ? {
+              make: () => drawTombstoneCard(application, true),
+              name: tombstoneFileName(application.company),
+              alt: "Private tombstone with identifying details",
+            } : undefined}
+          />
+          <a className="gs-link" href="/practice">Practise for the next interview →</a>
+        </div>
+      )}
       {/* Footer actions */}
       <div className="flex items-start justify-between gap-3 mt-6 pt-4" style={{ borderTop: "1px solid rgba(255,255,255,0.06)" }}>
         <div className="flex gap-2 flex-wrap">
@@ -286,17 +290,6 @@ export function AutopsyModal({
           >
             ✏ Edit
           </button>
-          {isGrave && (
-            <button
-              onClick={saveImage}
-              disabled={saving}
-              className="text-sm px-4 py-2 rounded transition-colors hover:bg-white/5 focus-visible:ring-2 focus-visible:ring-grave-glow disabled:opacity-50 text-grave-muted"
-              style={{ border: "1px solid rgba(255,255,255,0.1)" }}
-              title="Save this tombstone as an image to share"
-            >
-              {saving ? "⏳ Carving…" : "🖼 Save as image"}
-            </button>
-          )}
           {application.status === "Active" && onAdvanceStage && nextStage(application.stage) && (
             <button
               onClick={onAdvanceStage}
