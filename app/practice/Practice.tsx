@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { Interactive } from "@/components/ui/Interactive";
 import { useEffect, useState } from "react";
 import interview from "./interview.json";
 import data from "./data.json";
@@ -86,22 +87,24 @@ export default function Practice() {
     </nav>
     <div className="gs-kicker">Hiro Practice</div>
     <h1>Rehearse your <em>next answer.</em></h1>
-    <div className="gs-actions">
-      {(Object.keys(decks) as Deck[]).map(label => <button className="gs-btn" key={label}
-        aria-pressed={deck === label} onClick={() => { setDeck(label); setIndex(0); }}>
-        {label} · {decks[label].length}
-      </button>)}
-    </div>
-    {deck === "Data engineering" && <p className="gs-case">
-      <strong>Case file.</strong> You’re testing a proposed expense policy against 600 fictional claims.
-      It disagrees with 147 recorded decisions. In 38 of those, replaying the old rules gives the same
-      result as the proposal. For all remaining disagreements, the old rules match the record.
-    </p>}
-    <Round key={deck + index} question={questions[index]} total={questions.length} index={index} change={setIndex} />
-    <div className="gs-next">
-      <div><h2>Take the questions with you.</h2>
-        <p className="gs-hint">Open the CSV in Hiro Practice or a spreadsheet.</p></div>
-      <button className="gs-btn" onClick={() => download(deck)}>Download {questions.length} questions ↓</button>
-    </div>
+    <Interactive label="Interview practice">
+      <div className="gs-actions">
+        {(Object.keys(decks) as Deck[]).map(label => <button className="gs-btn" key={label}
+          aria-pressed={deck === label} onClick={() => { setDeck(label); setIndex(0); }}>
+          {label} · {decks[label].length}
+        </button>)}
+      </div>
+      {deck === "Data engineering" && <p className="gs-case">
+        <strong>Case file.</strong> You’re testing a proposed expense policy against 600 fictional claims.
+        It disagrees with 147 recorded decisions. In 38 of those, replaying the old rules gives the same
+        result as the proposal. For all remaining disagreements, the old rules match the record.
+      </p>}
+      <Round key={deck + index} question={questions[index]} total={questions.length} index={index} change={setIndex} />
+      <div className="gs-next">
+        <div><h2>Take the questions with you.</h2>
+          <p className="gs-hint">Open the CSV in Hiro Practice or a spreadsheet.</p></div>
+        <button className="gs-btn" onClick={() => download(deck)}>Download {questions.length} questions ↓</button>
+      </div>
+    </Interactive>
   </main>;
 }
