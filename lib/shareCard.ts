@@ -5,6 +5,7 @@
 // browser: no images are fetched and nothing is uploaded.
 
 import type { Application, ApplicationStage, YearInTheGrave } from "./types";
+import { publicRecap, type Recap } from "./recap";
 import { formatLocalDate } from "./types";
 
 /**
@@ -66,7 +67,7 @@ const DISPLAY = '"IM Fell English SC", Georgia, serif';
 const BODY = '"IM Fell English", Georgia, serif';
 
 /** Draws the grave and returns it as a PNG */
-export async function drawTombstoneCard(app: Application): Promise<Blob> {
+export async function drawTombstoneCard(app: Application, personal = false): Promise<Blob> {
   // The page's fonts come from Google Fonts; make sure they are loaded before drawing
   await Promise.all([
     document.fonts.load(`48px ${DISPLAY}`),
@@ -82,7 +83,7 @@ export async function drawTombstoneCard(app: Application): Promise<Blob> {
 
   drawNight(ctx, W, H, { x: 1050, y: 110, r: 52 });
   const stone = drawStone(ctx);
-  drawInscription(ctx, app, stone);
+  drawInscription(ctx, app, stone, personal);
 
   // Signature on the ground
   ctx.textBaseline = "alphabetic";
@@ -93,7 +94,7 @@ export async function drawTombstoneCard(app: Application): Promise<Blob> {
   ctx.font = `20px ${BODY}`;
   ctx.textAlign = "right";
   ctx.fillStyle = "#6f6c8c";
-  ctx.fillText(window.location.host, W - 44, H - 32);
+  ctx.fillText(window.location.host + "/wrapped", W - 44, H - 32, 530);
 
   return new Promise((resolve, reject) =>
     canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("The image could not be made."))), "image/png")
@@ -222,7 +223,7 @@ function drawStone(ctx: CanvasRenderingContext2D): StoneBox {
   return box;
 }
 
-function drawInscription(ctx: CanvasRenderingContext2D, app: Application, stone: StoneBox) {
+function drawInscription(ctx: CanvasRenderingContext2D, app: Application, stone: StoneBox, personal: boolean) {
   const cx = (stone.left + stone.right) / 2;
   const width = stone.right - stone.left - 90;
   type Line = { text: string; font: string; color: string; height: number };
@@ -237,18 +238,28 @@ function drawInscription(ctx: CanvasRenderingContext2D, app: Application, stone:
 
   add(app.status === "Ghosted" ? "Missing · presumed dead" : "R · I · P", `26px ${DISPLAY}`, "#9a96b8", 40, 1);
   gap(6);
-  add(app.company, `48px ${DISPLAY}`, "#efe6cc", 54, 2);
-  add(app.role, `italic 28px ${BODY}`, "#b4b2d2", 36, 2);
-  gap(10);
-  const died = app.dateOfDeath ? `  ·  † ${formatLocalDate(app.dateOfDeath, { day: "numeric", month: "short", year: "numeric" })}` : "";
-  add(`Applied ${formatLocalDate(app.dateApplied, { day: "numeric", month: "short", year: "numeric" })}${died}`, `22px ${BODY}`, "#a8a4c4", 32, 2);
-  const stage = app.stageOfDeath ?? app.stage;
-  add(FELL_AT[stage] ?? "", `italic 22px ${BODY}`, "#8f8cae", 32, 1);
-  gap(16);
-  if (app.autopsy?.epitaph) {
-    add(`“${app.autopsy.epitaph}”`, `italic 30px ${BODY}`, "#e6dcc0", 40, 3);
+  if (personal) {
+    add(app.company, `48px ${DISPLAY}`, "#efe6cc", 54, 2);
+    add(app.role, `italic 28px ${BODY}`, "#b4b2d2", 36, 2);
+    gap(10);
+    const died = app.dateOfDeath ? `  ·  † ${formatLocalDate(app.dateOfDeath, { day: "numeric", month: "short", year: "numeric" })}` : "";
+    add(`Applied ${formatLocalDate(app.dateApplied, { day: "numeric", month: "short", year: "numeric" })}${died}`, `22px ${BODY}`, "#a8a4c4", 32, 2);
+    const stage = app.stageOfDeath ?? app.stage;
+    add(FELL_AT[stage] ?? "", `italic 22px ${BODY}`, "#8f8cae", 32, 1);
+    gap(16);
+    if (app.autopsy?.epitaph) {
+      add(`“${app.autopsy.epitaph}”`, `italic 30px ${BODY}`, "#e6dcc0", 40, 3);
+    } else {
+      add("Awaiting the coroner's examination", `italic 24px ${BODY}`, "#8f8cae", 34, 1);
+    }
   } else {
-    add("Awaiting the coroner's examination", `italic 24px ${BODY}`, "#8f8cae", 34, 1);
+    const stage = app.stageOfDeath ?? app.stage;
+    add(app.status === "Ghosted" ? "The silent inbox" : "One more rejection", `46px ${DISPLAY}`, "#efe6cc", 55, 2);
+    add(FELL_AT[stage] || "One application laid to rest", `italic 28px ${BODY}`, "#c6bce1", 42, 2);
+    gap(22);
+    add(app.status === "Ghosted" ? "“They promised to be in touch.”" : "“A strong field of candidates.”",
+      `italic 30px ${BODY}`, "#e6dcc0", 39, 2);
+    if (app.demo) add("SAMPLE", `20px ${BODY}`, "#e8c870", 34, 1);
   }
 
   // Centre the inscription on the stone's face, below the arch
@@ -289,7 +300,7 @@ const CARD_H = 1350;
  * four counts, then the deadliest stage, the commonest fatal wound, the
  * longest silence, the coroner's verdict if there is one, and an epitaph.
  */
-export async function drawYearCard(year: YearInTheGrave, verdictPattern?: string): Promise<Blob> {
+export async function drawPersonalYearCard(year: YearInTheGrave, verdictPattern?: string): Promise<Blob> {
   await Promise.all([
     document.fonts.load(`48px ${DISPLAY}`),
     document.fonts.load(`28px ${BODY}`),
@@ -411,5 +422,72 @@ export async function drawYearCard(year: YearInTheGrave, verdictPattern?: string
 
   return new Promise((resolve, reject) =>
     canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("The image could not be made."))), "image/png")
+  );
+}
+// Anonymous portrait. The manual tool and the dashboard use the same artwork.
+// Copy across numbers only, even if a caller supplied an entire annual report.
+export async function drawRecapCard(input: Recap, demo = false): Promise<Blob> {
+  const r = publicRecap(input);
+  const canvas = document.createElement("canvas");
+  canvas.width = CARD_W;
+  canvas.height = CARD_H;
+  const g = canvas.getContext("2d");
+  if (!g) throw new Error("Image export is unavailable in this browser.");
+  await Promise.all([document.fonts.load("62px " + DISPLAY), document.fonts.load("italic 36px " + BODY)])
+    .catch(() => undefined);
+  drawNight(g, CARD_W, CARD_H, { x: 850, y: 221, r: 110 });
+  const sand = "#fff0c0", lilac = "#c4adee", fog = "#f4eefa";
+  const ink = (text: string, x: number, y: number, font: string, color: string, width = 900) => {
+    g.fillStyle = color;
+    g.font = font;
+    g.fillText(text, x, y, width);
+  };
+  const line = (y: number) => {
+    g.fillStyle = "#776789";
+    g.fillRect(78, y, CARD_W - 156, 2);
+  };
+  ink(demo ? "SAMPLE   /   " + r.year : "YEAR IN REVIEW   /   " + r.year, 80, 111, "bold 29px monospace", lilac);
+  ink("My job hunt", 73, 238, "106px " + DISPLAY, fog, 631);
+  ink("in the graveyard", 78, 321, "italic 66px " + BODY, sand, 644);
+  line(386);
+  const entries: [number, string, string][] = [
+    [r.applied, "Applications", fog], [r.rejected, "Rejections", "#ffa596"],
+    [r.ghosted, "Ghosted", lilac], [r.offers, "Offers", sand],
+  ];
+  for (const [index, [count, label, color]] of entries.entries()) {
+    const baseline = 493 + index * 148;
+    ink(label, 84, baseline, "55px " + BODY, fog);
+    g.textAlign = "right";
+    ink(String(count), 990, baseline, "84px " + DISPLAY, color, 435);
+    g.textAlign = "left";
+    line(baseline + 41);
+  }
+  // A receding line of gravestones below the four findings.
+  for (let i = 0; i < 19; i++) {
+    g.save();
+    g.translate(26 + i * 58, 1268 - 31 * Math.sin(i / 4));
+    g.rotate(Math.sin(i * 14) * 0.15);
+    const h = 50 + (i * 37) % 80;
+    g.fillStyle = i % 2 ? "#322c49" : "#231f36";
+    if (i % 3 === 0) {
+      g.fillRect(-7, -h, 14, h);
+      g.fillRect(-24, -h + 15, 48, 14);
+    } else {
+      g.beginPath();
+      g.roundRect(-19, -h, 38, h, [18, 18, 0, 0]);
+      g.fill();
+    }
+    g.restore();
+  }
+  g.textAlign = "center";
+  ink(r.offers ? "Somewhere, a door opened." : "Still applying. Still alive.", 540, 1082, "italic 48px " + BODY, sand);
+  g.fillStyle = "#0a0a13";
+  g.fillRect(0, 1245, CARD_W, 105);
+  g.textAlign = "left";
+  ink("Graveyard Shift", 54, 1312, "42px " + DISPLAY, fog, 360);
+  g.textAlign = "right";
+  ink(window.location.host + "/wrapped", CARD_W - 54, 1308, "26px monospace", lilac, 558);
+  return new Promise((resolve, reject) =>
+    canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error("Image export failed. Please try again.")), "image/png")
   );
 }

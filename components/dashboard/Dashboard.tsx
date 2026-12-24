@@ -2,7 +2,9 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import type { Application, SavedVerdict } from "@/lib/types";
-import { drawYearCard, STAGE_PHRASE } from "@/lib/shareCard";
+import { SharePreview } from "@/components/ui/SharePreview";
+import { recapSource, recapAlt } from "@/lib/recap";
+import { drawRecapCard, drawPersonalYearCard, STAGE_PHRASE } from "@/lib/shareCard";
 import { canSpeak, speakLines, verdictScript } from "@/lib/speech";
 import { buildResurrectionCalendar, icsTimestamp, upcomingRisings } from "@/lib/calendar";
 import { saveFile } from "@/lib/backup";
@@ -39,11 +41,14 @@ export function Dashboard({ applications, verdict, onRequestVerdict }: Dashboard
     upcomingResurrections,
   } = computeDashboardStats(applications);
 
+  if (totalGraves === 0 && applications.length > 0) {
+    return <div className="p-5"><YearPanel applications={applications} /></div>;
+  }
   if (totalGraves === 0) {
     return (
       <p className="text-center text-sm italic py-10 text-grave-muted">
-        The coroner&apos;s ledger is empty. Once an application is laid to rest,
-        its cause of death will be recorded here.
+        The coroner&apos;s ledger is empty.{" "}
+        <a href="/wrapped" className="underline text-grave-lift">Make a year card from your totals</a>
       </p>
     );
   }
@@ -223,47 +228,29 @@ function RemindersPanel({ applications }: { applications: Application[] }) {
  * The card is drawn in the browser only when asked for.
  */
 function YearPanel({ applications, verdictPattern }: { applications: Application[]; verdictPattern?: string }) {
-  const [year, setYear] = useState(() => defaultWrappedYear(applications, getLocalDateString()));
+  const { records, demoOnly, omittedDemo } = recapSource(applications);
+  const [selected, setYear] = useState<number | null>(null);
   const [now] = useState(() => Date.now());
   const yearSelectId = useId();
-  const years = wrappedYears(applications);
-  const [card, setCard] = useState<{ url: string; png: Blob } | null>(null);
-  const [making, setMaking] = useState(false);
-  const [error, setError] = useState("");
-  const summary = computeYearInTheGrave(applications, year, now);
+  const years = wrappedYears(records);
+  const year = selected && years.includes(selected) ? selected : defaultWrappedYear(records, getLocalDateString());
+  const summary = computeYearInTheGrave(records, year, now);
 
-  // Free the previous card's memory when it is replaced, or when the panel closes
-  useEffect(() => () => {
-    if (card) URL.revokeObjectURL(card.url);
-  }, [card]);
-
-  if (summary.applied === 0 && summary.deaths === 0) return null;
-
-  async function make() {
-    setMaking(true);
-    setError("");
-    try {
-      const png = await drawYearCard(summary, verdictPattern);
-      setCard({ url: URL.createObjectURL(png), png });
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "The stonemason dropped his chisel. Try again.");
-    } finally {
-      setMaking(false);
-    }
-  }
+  if (summary.applied + summary.deaths + summary.offers === 0) return null;
 
   const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-  const button =
-    "px-4 py-2 text-sm rounded transition-all hover:scale-105 focus-visible:ring-2 focus-visible:ring-grave-glow disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100";
-
   return (
     <section aria-label={`Your ${year} in the Graveyard`}>
       <h3 className="text-xs font-spooky tracking-widest uppercase mb-3 text-grave-gold">
-        Your {year} in the Graveyard
+        {demoOnly ? "Sample" : "Your"} {year} in the Graveyard
       </h3>
       <p className="text-sm text-grave-label">
         {plural(summary.applied, "application", "applications")} sent · {summary.deaths} laid to rest ·{" "}
         {summary.risen} rose again · {plural(summary.offers, "offer", "offers")}
+      </p>
+      <p className="text-sm text-grave-label mt-1">
+        {summary.rejected} rejected · {summary.ghosted} ghosted. Counts use event dates.
+        {omittedDemo && " Demo applications excluded."}
       </p>
       {summary.deadliestStage && (
         <p className="text-xs mt-1 text-grave-muted">
@@ -280,8 +267,6 @@ function YearPanel({ applications, verdictPattern }: { applications: Application
               value={year}
               onChange={(e) => {
                 setYear(Number(e.target.value));
-                setCard(null);
-                setError("");
               }}
               className="px-1.5 py-1 text-xs rounded bg-grave-bg border border-white/10 text-grave-label focus:outline-none focus-visible:ring-2 focus-visible:ring-grave-glow"
             >
@@ -293,40 +278,22 @@ function YearPanel({ applications, verdictPattern }: { applications: Application
             </select>
           </div>
         )}
-        <button
-          type="button"
-          onClick={make}
-          disabled={making}
-          className={`${button} font-spooky tracking-wide text-grave-gold`}
-          style={{ background: "rgba(200,168,75,0.12)", border: "1px solid rgba(200,168,75,0.5)" }}
-        >
-          {making ? "⏳ Gathering the year…" : card ? "↻ Make it again" : `🎁 Make my ${year} card`}
-        </button>
-        {card && (
-          <button
-            type="button"
-            onClick={() => saveFile(card.png, `graveyard-shift-${year}.png`)}
-            className={`${button} text-grave-label`}
-            style={{ border: "1px solid rgba(255,255,255,0.15)" }}
-          >
-            🖼 Save image
-          </button>
-        )}
       </div>
-      {card && (
-        // A blob: URL drawn in this browser, which next/image can't optimise
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={card.url}
-          alt={`My ${year} in the Graveyard: ${summary.applied} applications sent, ${summary.deaths} laid to rest, ${summary.risen} rose again, ${summary.offers} offers.`}
-          className="mt-4 w-full max-w-sm rounded border border-white/10"
-        />
-      )}
-      {error && (
-        <p className="mt-3 text-sm text-grave-rise" role="alert">
-          {error}
-        </p>
-      )}
+      <SharePreview
+        key={year + String(demoOnly)}
+        label={`Preview ${year} card`}
+        anonymous={{
+          make: () => drawRecapCard(summary, demoOnly),
+          name: `graveyard-${year}${demoOnly ? "-sample" : ""}.png`,
+          alt: recapAlt(summary, demoOnly),
+        }}
+        detailed={!demoOnly ? {
+          make: () => drawPersonalYearCard(summary, omittedDemo ? undefined : verdictPattern),
+          name: `graveyard-${year}-private.png`,
+          alt: "Your detailed annual report",
+        } : undefined}
+      />
+      <a className="gs-link" href="/practice">Try a 60-second interview question →</a>
     </section>
   );
 }

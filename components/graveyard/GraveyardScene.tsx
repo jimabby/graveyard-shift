@@ -753,6 +753,10 @@ function EmptyGraveyard({
           ✉ Paste Rejection Email
         </button>
       </div>
+      <div className="mt-6 flex flex-wrap gap-x-6 gap-y-2 justify-center">
+        <a className="gs-link" href="/wrapped">Make an anonymous year card →</a>
+        <a className="gs-link" href="/practice">Try a 60-second interview question →</a>
+      </div>
     </div>
   );
 }

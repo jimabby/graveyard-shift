@@ -1,0 +1,72 @@
+[
+  {
+    "question": "147 out of 600 decisions changed. Can you attribute all 147 to the proposed rule?",
+    "answer": "I’d compare three outcomes for each claim. What happened, what the old rules would say, and what the new rules would say. In this synthetic dataset, 147 outcomes differ from the historical record. The old rules already disagree with 38 of those records. That leaves 109 changes attributable to the proposal under this comparison.",
+    "hint": "归因分析 · 不能直接归因。先用同一份历史输入重跑旧规则，区分规则调整与原有差异。",
+    "follow": "How would you present the other 38 cases to an operations lead?",
+    "tip": "将 38 条单独列为待核查项，抽查人工例外和数据缺失，避免直接当成审批错误。"
+  },
+  {
+    "question": "Why could joining claims to the latest employee grade make the new policy look too generous?",
+    "answer": "Imagine someone filed a claim in March and was promoted in June. Grade three employees can skip receipts under the proposal. If I use their current grade, I might approve the March claim by mistake. I’d join on employee ID and select the grade valid at the decision time. In the demo, the shortcut produces 39 errors, all in the same direction.",
+    "hint": "历史数据关联 · 先举一个先报销、后升职的例子，再给出正确的关联条件。",
+    "follow": "What if two grade records cover the same timestamp?",
+    "tip": "要求每条报销恰好匹配一条职级记录。重叠和缺失都进入异常清单，避免重复计算。"
+  },
+  {
+    "question": "Your Airflow task crashes after writing half a batch. How would you retry it safely?",
+    "answer": "I’d give each replay a stable ID and key the output by replay ID and claim ID. Retries reuse that ID and upsert into staging. Before publishing, I’d check that the staged IDs match the input set and that each appears once. A transaction then marks the batch ready for readers.",
+    "hint": "任务重试 · 给出结果的唯一键，再解释怎样避免下游读到半批数据。",
+    "follow": "What if the policy changes before the retry?",
+    "tip": "固定规则版本和数据快照。版本改变时创建新的回放任务，保留旧任务的审计记录。"
+  },
+  {
+    "question": "A receipt is required above GBP 75. Which cases would you test first?",
+    "answer": "I’d start with a non-exempt employee and no receipt. At £74.99 and £75 the rule should not trigger. At £75.01 it should. Then I’d repeat the last case with a receipt and with an exempt employee. I’d store amounts in pence to keep the boundary exact.",
+    "hint": "边界测试 · 先固定职级，排除免收据条款，再测门槛及其两侧。",
+    "follow": "What changes if the policy says ‘at least’ instead?",
+    "tip": "£75 的期望值发生变化，应将该样例纳入回归测试。"
+  },
+  {
+    "question": "A clause says ‘unchanged from v1’ but the evaluator receives only v2. How would you catch that?",
+    "answer": "I’d resolve references against a versioned rule set before starting the replay. If a clause is still missing, I’d stop the affected run and report the exact reference. I’d also keep a test claim that depends on that clause so a syntactically valid but empty rule cannot pass unnoticed.",
+    "hint": "规则完整性 · 在批量执行前检查引用能否解析，并用一条依赖该条款的样例验证。",
+    "follow": "How would you make the result reproducible?",
+    "tip": "存储展开后的规则文本、版本和输入快照标识。"
+  },
+  {
+    "question": "How would you handle a promotion that was recorded in July but took effect in May?",
+    "answer": "For a corrected historical view I’d use the effective date in May. To reproduce what an approver knew in June, I’d exclude the update recorded in July. I’d keep both timestamps and label the report with the time convention so the two analyses cannot be confused.",
+    "hint": "回填数据 · 区分业务生效时间和系统获知时间，先确定这次回放要回答哪个问题。",
+    "follow": "How would you test the difference?",
+    "tip": "用一笔 6 月申请对两种查询各跑一次，验证其职级不同。"
+  },
+  {
+    "question": "A model gives different decisions for the same claim. Would you include it in a regression suite?",
+    "answer": "I’d keep the claim but avoid using a single model answer as the expected result. I’d pin the inputs, prompt and model version, repeat the evaluation and record disagreements. A reviewer can supply the expected outcome and rationale. I’d track model consistency separately from agreement with the reviewer.",
+    "hint": "不稳定结果 · 分开处理稳定性和正确性，不把偶然输出当作标准答案。",
+    "follow": "Does unanimous agreement across three runs prove correctness?",
+    "tip": "三次一致只能说明这几次结果稳定，仍需独立依据判断对错。"
+  },
+  {
+    "question": "How would you check whether a rule change disproportionately affects one team?",
+    "answer": "I’d calculate each team’s share of eligible claims that switch from approved to denied, and show the reverse direction separately. I’d display counts alongside percentages, then compare similar expense types and grades. A small team with two claims needs a clear uncertainty warning.",
+    "hint": "指标定义 · 同时看团队总量、变化方向和各组分母，说明分析边界。",
+    "follow": "What if one employee submitted most of a team’s claims?",
+    "tip": "增加按员工汇总的视角，比较受影响人数与单据数。"
+  },
+  {
+    "question": "How would you replay ten million claims without losing the ability to audit a single decision?",
+    "answer": "I’d partition an immutable input snapshot by month and split large months into smaller shards. Each shard writes a manifest with counts and a completion status. Each decision keeps its claim ID, input version, rule version and reason code. I’d reconcile shard totals before publishing and use the manifest to retry only incomplete shards.",
+    "hint": "规模扩展 · 把批次切分、断点重试和单条证据链放在同一设计中。",
+    "follow": "How would you detect missing records if the total count looks right?",
+    "tip": "做输入和输出主键的双向差集，并检查重复键。"
+  },
+  {
+    "question": "Would you recommend rolling out the proposal based on this demo?",
+    "answer": "The demo shows how to investigate a change. Its 600 claims are synthetic, so I wouldn’t use the 109 attributed changes to forecast live impact. I’d propose a shadow run on an approved sample, review high-impact disagreements with operations, and agree on stop conditions before any rollout.",
+    "hint": "业务沟通 · 交代合成数据的局限，再说明上线前需要什么证据。",
+    "follow": "What would you show on the first page of the report?",
+    "tip": "列出样本范围、变化方向、金额影响、无法判定的数量和需要决策的问题。"
+  }
+]

@@ -1,0 +1,30 @@
+[
+  {
+    "question": "What’s one problem you’d like to solve in this role?",
+    "hint": "岗位匹配 · 先说对方真正遇到的问题，再讲一次相近的经历。",
+    "answer": "You mentioned that new customers often need help with their first import. On my last team, I sat with support and watched three people try our import tool. They all stopped at the same confusing date field. I added an example beside the field and a preview before saving. I’d like to find that kind of friction here.",
+    "follow": "How would you tell if your change helped?",
+    "tip": "比较首次导入成功率和相关工单数量，并观察失败的用户卡在哪一步。"
+  },
+  {
+    "question": "Tell me about a time you disagreed with a teammate.",
+    "hint": "团队合作 · 说明双方各自在保护什么，以及你如何找到共同的判断标准。",
+    "answer": "I wanted to delay a release because our new search missed some results. My teammate wanted to keep a promise to a customer. We checked the failed searches together and found they all used archived records. We shipped search for current records on time, clearly labelled that limit, and kept the previous search available for archives.",
+    "follow": "What would you do if the disagreement continued?",
+    "tip": "说清楚谁负责最终决定，给出可以验证的证据和备选方案。"
+  },
+  {
+    "question": "What did you change after a project went wrong?",
+    "hint": "失败复盘 · 不必讲完整个项目，集中说你承担的部分和后来验证过的改进。",
+    "answer": "I sent a weekly report before checking whether Friday’s file had arrived. The totals looked unusually low and two managers started investigating. I told them what happened, withdrew the report and sent a corrected copy. I then added a check for the expected files before publication. It caught a late delivery the next month.",
+    "follow": "How did you rebuild trust with the people who used the report?",
+    "tip": "举出纠错通知、可见的数据更新时间或后续反馈等具体证据。"
+  },
+  {
+    "question": "How would you spend your first month here?",
+    "hint": "终面 · 讲清楚要了解谁的需求、交付什么、怎么收集反馈。",
+    "answer": "I’d spend the first week following one customer request from start to finish with a teammate. Then I’d ask support where requests get stuck most often. By the end of the month, I’d aim to ship one small improvement and check the result with the people handling those requests. I’d use that feedback to choose the next problem.",
+    "follow": "What would you need from your manager in the first week?",
+    "tip": "优先说明需要确认的目标、可接触的业务人员和决策范围。"
+  }
+]
